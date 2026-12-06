@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="День">
+<meta name="theme-color" content="#0a0a1f">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>День</title>
+<!--
+  Приложение «День»: весь день владельца в одном месте — расписание, деньги, еда, ШТАБ, новости, вакансии.
+  Данные зашифрованы (data.enc, AES-256), ключ хранится только в телефоне. Отметки (проснулся, галочки,
+  режим дня) телефон шифрует и отправляет в ntfy.sh, Mac забирает их и перестраивает день (бот дня).
+  Стиль — «жидкое стекло» (Liquid Glass) iOS: полупрозрачные карточки с размытием поверх яркого фона.
+-->
+<style>
+:root{
+  --text:#fff; --dim:rgba(255,255,255,.68); --faint:rgba(255,255,255,.42);
+  --blue:#64d2ff; --green:#30d158; --yellow:#ffd60a; --orange:#ff9f0a; --red:#ff453a; --pink:#ff375f;
+  --violet:#bf5af2; --indigo:#5e5ce6; --teal:#40c8e0;
+  --r:26px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#06061a;color:var(--text)}
+body{margin:0;background:transparent;color:var(--text)}
+body{font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden;-webkit-user-select:none;user-select:none}
+a{color:var(--blue);text-decoration:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+
+/* ── живой фон ── */
+.bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:#07071c}
+.bg i{position:absolute;border-radius:50%;will-change:transform;animation:drift 26s ease-in-out infinite alternate}
+.bg .b1{width:130vmax;height:130vmax;left:-62vmax;top:-66vmax;background:radial-gradient(circle,rgba(110,92,255,.95) 0%,rgba(94,92,230,.45) 28%,rgba(94,92,230,0) 58%)}
+.bg .b2{width:115vmax;height:115vmax;right:-62vmax;top:-32vmax;background:radial-gradient(circle,rgba(255,55,120,.85) 0%,rgba(255,55,95,.35) 28%,rgba(255,55,95,0) 58%);animation-duration:30s;animation-delay:-8s}
+.bg .b3{width:120vmax;height:120vmax;left:-66vmax;bottom:-70vmax;background:radial-gradient(circle,rgba(40,220,150,.75) 0%,rgba(48,209,88,.28) 28%,rgba(48,209,88,0) 58%);animation-duration:34s;animation-delay:-14s}
+.bg .b4{width:110vmax;height:110vmax;right:-58vmax;bottom:-58vmax;background:radial-gradient(circle,rgba(255,170,30,.8) 0%,rgba(255,159,10,.3) 28%,rgba(255,159,10,0) 58%);animation-duration:28s;animation-delay:-4s}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,7,28,.05) 0%,rgba(7,7,28,.40) 100%)}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(8vmax,5vmax,0) scale(1.08)}100%{transform:translate3d(-6vmax,9vmax,0) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.bg i{animation:none}}
+
+/* ── стекло ── */
+.glass{position:relative;border-radius:var(--r);
+  background:linear-gradient(145deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.07) 55%,rgba(255,255,255,.10) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(175%);backdrop-filter:blur(22px) saturate(175%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.07),0 12px 34px rgba(0,0,0,.30)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,255,255,.10) 38%,rgba(255,255,255,.03) 62%,rgba(255,255,255,.30));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.tint-blue{background:linear-gradient(145deg,rgba(100,210,255,.30),rgba(94,92,230,.14))}
+.tint-green{background:linear-gradient(145deg,rgba(48,209,88,.30),rgba(64,200,224,.12))}
+.tint-orange{background:linear-gradient(145deg,rgba(255,159,10,.34),rgba(255,55,95,.16))}
+.tint-violet{background:linear-gradient(145deg,rgba(191,90,242,.34),rgba(94,92,230,.16))}
+.tint-pink{background:linear-gradient(145deg,rgba(255,55,95,.32),rgba(255,159,10,.12))}
+
+/* ── каркас ── */
+.top{position:sticky;top:0;z-index:20;padding:calc(var(--safe-t) + 8px) 16px 8px;display:flex;align-items:center;gap:10px}
+.top .bar{flex:1;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px}
+.brand{font-weight:800;font-size:17px;letter-spacing:.2px}
+.stamp{flex:1;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex:none}
+.dot.warn{background:var(--yellow);box-shadow:0 0 10px var(--yellow)} .dot.bad{background:var(--red);box-shadow:0 0 10px var(--red)}
+.ibtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ibtn svg{width:19px;height:19px}
+.spin svg{animation:spin .8s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
+main{padding:4px 14px calc(var(--safe-b) + 110px);max-width:640px;margin:0 auto}
+.view{display:none;animation:in .28s ease} .view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{padding:16px 16px 14px;margin:12px 0}
+.h1{font-size:32px;font-weight:800;letter-spacing:-.4px;line-height:1.1;margin:10px 2px 2px}
+.sub{color:var(--dim);margin:2px 2px 0;font-size:15px}
+.ct{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+.ct .more{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--blue)}
+.row{display:flex;align-items:center;gap:12px}
+.muted{color:var(--dim)} .faint{color:var(--faint)} .small{font-size:13.5px}
+.big{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1}
+.mid{font-size:22px;font-weight:750;letter-spacing:-.3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600;
+  background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.chip.blue{background:rgba(100,210,255,.22)} .chip.green{background:rgba(48,209,88,.24)} .chip.violet{background:rgba(191,90,242,.26)}
+.chip.orange{background:rgba(255,159,10,.26)} .chip.red{background:rgba(255,69,58,.26)} .chip.gray{background:rgba(255,255,255,.10);color:var(--dim)}
+ul.list{list-style:none;margin:0;padding:0} ul.list li{padding:10px 0;border-top:1px solid rgba(255,255,255,.09)} ul.list li:first-child{border-top:0;padding-top:2px}
+.kv{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2 .card{margin:0}
+.empty{color:var(--faint);font-size:14px;padding:4px 0}
+
+/* сегмент режима дня */
+.seg{display:flex;padding:4px;border-radius:999px;margin-top:12px;gap:2px}
+.seg button{flex:1;padding:8px 4px;border-radius:999px;font-size:13.5px;font-weight:650;color:var(--dim);transition:.2s}
+.seg button.on{color:#fff;background:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 14px rgba(0,0,0,.25)}
+
+/* главная кнопка */
+.cta{width:100%;padding:18px;border-radius:22px;font-size:19px;font-weight:800;letter-spacing:.2px;margin:12px 0 2px;
+  background:linear-gradient(135deg,#ffb340,#ff375f 60%,#bf5af2);box-shadow:0 10px 30px rgba(255,55,95,.45),inset 0 1px 0 rgba(255,255,255,.5);
+  transition:transform .12s}
+.cta:active{transform:scale(.97)} .cta small{display:block;font-size:13px;font-weight:600;opacity:.85;margin-top:2px}
+
+/* сейчас */
+.now .name{font-size:24px;font-weight:800;letter-spacing:-.3px;margin:2px 0}
+.prog{height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin:12px 0 6px}
+.prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--violet));box-shadow:0 0 12px rgba(100,210,255,.6)}
+.prog.green i{background:linear-gradient(90deg,var(--green),var(--teal))} .prog.orange i{background:linear-gradient(90deg,var(--orange),var(--pink))}
+
+/* план дня */
+.tl li{display:flex;align-items:center;gap:12px}
+.tl .tm{width:46px;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+.tl .ic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:rgba(255,255,255,.12);flex:none}
+.tl .nm{flex:1;min-width:0}
+.tl .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.tl .nm small{color:var(--faint);font-size:12.5px}
+.tl li.done .nm div{text-decoration:line-through;color:var(--dim)} .tl li.done .ic{background:rgba(48,209,88,.35)}
+.tl li.skip{opacity:.5} .tl li.past:not(.done):not(.skip){opacity:.72}
+.tl li.cur .ic{background:rgba(100,210,255,.4);box-shadow:0 0 16px rgba(100,210,255,.6)}
+.acts{display:flex;gap:6px;flex:none}
+.ab{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);font-size:16px;transition:transform .1s}
+.ab svg{width:18px;height:18px}.ab:active{transform:scale(.88)} .ab.ok{background:rgba(48,209,88,.38)} .ab.no{background:rgba(255,255,255,.08)}
+
+/* цели */
+.goal{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:10px 0;border-top:1px solid rgba(255,255,255,.09)}
+.goal:first-of-type{border-top:0;padding-top:2px}
+.box{width:26px;height:26px;border-radius:9px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);font-size:15px;transition:.2s}
+.goal.on .box{background:linear-gradient(135deg,var(--green),var(--teal));box-shadow:0 0 14px rgba(48,209,88,.6)}
+.goal.on span{color:var(--dim);text-decoration:line-through}
+
+/* кольцо денег */
+.ring{--p:0;width:118px;height:118px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:conic-gradient(var(--green) calc(var(--p)*1%),rgba(255,255,255,.12) 0);box-shadow:0 0 30px rgba(48,209,88,.25)}
+.ring>div{width:96px;height:96px;border-radius:50%;background:rgba(10,10,30,.72);display:grid;place-items:center;text-align:center}
+.ring b{font-size:28px;font-weight:800;line-height:1} .ring small{font-size:11.5px;color:var(--dim)}
+
+/* неделя */
+.day{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid rgba(255,255,255,.09)}
+.day:first-child{border-top:0;padding-top:2px}
+.day .d{width:44px;text-align:center;flex:none} .day .d b{display:block;font-size:20px;font-weight:800;line-height:1.1} .day .d small{color:var(--dim);font-size:12px;text-transform:uppercase}
+.day.today .d b{color:var(--blue);text-shadow:0 0 12px rgba(100,210,255,.7)}
+.day .w{flex:1;min-width:0} .day .w .chips{margin-top:4px}
+
+/* лента */
+.item{padding:12px 0;border-top:1px solid rgba(255,255,255,.09)} .item:first-child{border-top:0;padding-top:2px}
+.item .t{font-weight:700} .item p{margin:4px 0 0;color:var(--dim);font-size:14.5px}
+.tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;background:rgba(255,255,255,.14);margin-right:6px}
+.proj{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.proj .p{padding:12px;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.proj .p b{display:block;font-size:14.5px} .proj .p small{color:var(--dim);font-size:12.5px;display:block;margin-top:3px}
+
+/* панель вкладок */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 10px);z-index:30;display:flex;gap:2px;padding:6px;border-radius:999px;width:min(94vw,520px)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:999px;font-size:10.5px;font-weight:650;color:var(--dim);transition:color .2s,background .25s}
+.tabbar svg{width:23px;height:23px}
+.tabbar button.on{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,0,0,.3)}
+
+/* тост и замок */
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 92px);transform:translate(-50%,20px);opacity:0;z-index:40;padding:11px 18px;border-radius:999px;font-weight:650;font-size:14.5px;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.lock{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:24px}
+.lock.on{display:grid} .lock .card{max-width:420px;width:100%;text-align:center;padding:26px 20px}
+.lock input{width:100%;margin:14px 0 10px;padding:14px;border-radius:16px;border:0;font:inherit;color:#fff;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);-webkit-user-select:text;user-select:text}
+.lock .cta{margin-top:4px}
+.subv{display:none}.sub-shtab .subv[data-s=shtab],.sub-news .subv[data-s=news],.sub-jobs .subv[data-s=jobs]{display:block;animation:in .25s ease}
+.inp{display:block;width:100%;padding:12px 14px;border-radius:16px;border:0;font:inherit;font-size:16px;color:#fff;resize:none;
+  background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);-webkit-user-select:text;user-select:text;outline:none}
+.inp:focus{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)} .inp::placeholder{color:rgba(255,255,255,.45)}
+.go{flex:none;width:50px;height:50px;border-radius:16px;font-size:22px;font-weight:800;color:#fff;background:linear-gradient(135deg,#30d158,#0a84ff);box-shadow:0 6px 18px rgba(10,132,255,.35)}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.quick button{padding:7px 12px;border-radius:999px;font-size:14px;font-weight:650;color:#fff;background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.x{flex:none;width:30px;height:30px;border-radius:50%;font-size:14px;color:var(--dim);background:rgba(255,255,255,.1)}
+.pend{opacity:.7}
+.msg .mrow{padding:8px 0}.msg .mrow+.mrow{border-top:1px solid rgba(255,255,255,.12)}
+.banner{margin:10px 0 0;padding:10px 14px;border-radius:16px;font-size:14px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+
+<header class="top">
+  <div class="bar glass"><span class="brand">День</span><span class="dot" id="dot"></span><span class="stamp" id="stamp">загружаю…</span>
+    <button class="ibtn" id="refresh" aria-label="Обновить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view on" id="v-today"></section>
+  <section class="view" id="v-week"></section>
+  <section class="view" id="v-money"></section>
+  <section class="view" id="v-food"></section>
+  <section class="view" id="v-feed"></section>
+</main>
+
+<nav class="tabbar glass" id="tabs">
+  <button class="on" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>Сегодня</button>
+  <button data-v="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Неделя</button>
+  <button data-v="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="4"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3" fill="currentColor"/></svg>Деньги</button>
+  <button data-v="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1.5-3 4-3 7h3v11"/></svg>Еда</button>
+  <button data-v="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Лента</button>
+</nav>
+
+<div class="toast glass" id="toast"></div>
+
+<div class="lock" id="lock"><div class="card glass">
+  <div class="mid">🔒 Ключ приложения</div>
+  <p class="muted small">Открой ссылку из Telegram-бота — ключ запомнится сам. Или вставь ссылку целиком сюда.</p>
+  <input id="keyin" placeholder="ссылка или ключ" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="cta" id="keyok">Открыть</button>
+</div></div>
+
+<script>
+"use strict";
+const LS = "den-k", BLOB = "den-blob", OUT = "den-out", TAB = "den-tab";
+const $ = s => document.querySelector(s);
+const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => (Math.round(Number(n) || 0)).toLocaleString("ru-RU").replace(/ /g, " ");
+const WD = ["вс","пн","вт","ср","чт","пт","сб"];
+let D = null, K = null, busy = false, lastOk = 0, followUntil = 0;
+
+/* ─────────── ключ и шифр ─────────── */
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0));
+const b64 = s => Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0));
+const tob64 = u => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+
+function takeKey() {
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+  if (m) { localStorage.setItem(LS, m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  return localStorage.getItem(LS);
+}
+async function decrypt(blob) {
+  const raw = b64(blob);
+  const key = await crypto.subtle.importKey("raw", b64u(K), {name: "AES-CBC"}, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({name: "AES-CBC", iv: raw.slice(0, 16)}, key, raw.slice(16));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function seal(obj) {
+  const k = b64u(K), iv = crypto.getRandomValues(new Uint8Array(16));
+  const ek = await crypto.subtle.importKey("raw", k, {name: "AES-CBC"}, false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-CBC", iv}, ek, new TextEncoder().encode(JSON.stringify(obj))));
+  const mk = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", cat(new TextEncoder().encode("den-mac"), k)),
+    {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  const body = cat(iv, ct);
+  return tob64(cat(body, new Uint8Array(await crypto.subtle.sign("HMAC", mk, body))));
+}
+
+/* ─────────── загрузка ─────────── */
+async function load(manual) {
+  if (busy || !K) return;
+  busy = true; $("#refresh").classList.add("spin");
+  try {
+    const r = await fetch("data.enc?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error("http " + r.status);
+    const blob = (await r.text()).trim();
+    const data = await decrypt(blob);
+    localStorage.setItem(BLOB, blob);
+    D = data; lastOk = Date.now(); render(); checkPush();
+    if (manual) toast("Обновлено ✨");
+  } catch (e) {
+    if (String(e).includes("OperationError") || e.name === "OperationError") { lockScreen("Ключ не подходит — открой ссылку из бота заново"); }
+    else if (manual) toast(navigator.onLine ? "Не получилось обновить" : "Нет интернета — показываю сохранённое");
+    stamp();
+  } finally { busy = false; $("#refresh").classList.remove("spin"); }
+}
+async function boot() {
+  K = takeKey();
+  if (!K) return lockScreen();
+  const blob = localStorage.getItem(BLOB);
+  if (blob) { try { D = await decrypt(blob); render(); } catch (e) { /* старый ключ — ждём свежие */ } }
+  load(); flush();
+}
+
+/* ─────────── отметки: сразу на экране, потом на Mac ─────────── */
+const OVK = () => "den-ov-" + (D?.today?.date || "");
+const ov = () => { try { return JSON.parse(localStorage.getItem(OVK()) || "{}"); } catch (e) { return {}; } };
+const setOv = o => localStorage.setItem(OVK(), JSON.stringify(o));
+function cleanOv() {
+  if (!D) return;
+  const o = ov(), built = Date.parse(D.built || 0) || 0; let ch = false;
+  for (const [k, v] of Object.entries(o)) {
+    if (built - v.ts > 15 * 60e3) { delete o[k]; ch = true; }   // Mac давно должен был учесть — верим данным
+  }
+  if (ch) setOv(o);
+  for (const k of Object.keys(localStorage)) if (k.startsWith("den-ov-") && k !== OVK()) localStorage.removeItem(k);
+}
+async function mark(m, key, val, msg) {
+  if (!D) return;
+  const o = ov(); o[key] = {v: val, ts: Date.now()}; setOv(o);
+  render();
+  const full = {...m, id: crypto.getRandomValues(new Uint32Array(2)).join("-"), day: D.today.date, ts: new Date().toISOString()};
+  try {
+    const q = JSON.parse(localStorage.getItem(OUT) || "[]");
+    q.push(await seal(full)); localStorage.setItem(OUT, JSON.stringify(q.slice(-50)));
+  } catch (e) { toast("Не получилось зашифровать отметку"); return; }
+  toast(msg);
+  followUntil = Date.now() + 6 * 60e3;
+  flush();
+}
+async function flush() {
+  if (!D?.inbox) return;
+  let q = JSON.parse(localStorage.getItem(OUT) || "[]");
+  while (q.length) {
+    try {
+      const r = await fetch("https://ntfy.sh/" + D.inbox, {method: "POST", body: q[0]});
+      if (!r.ok) throw new Error("ntfy " + r.status);
+      q.shift(); localStorage.setItem(OUT, JSON.stringify(q));
+    } catch (e) { stamp(); return; }
+  }
+  stamp();
+}
+
+/* ─────────── время ─────────── */
+const T = iso => new Date(iso);
+const hm = iso => iso ? iso.slice(11, 16) : "";
+const mins = ms => Math.round(ms / 60e3);
+function dur(m) { m = Math.max(0, Math.round(m)); const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh} ч${mm ? " " + mm + " мин" : ""}` : `${mm} мин`; }
+function until(dateIso) { const a = new Date(dateIso + "T00:00:00"), b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((a - b) / 864e5); }
+function dmy(iso) { const d = new Date(iso + "T12:00:00"); return `${WD[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function inDays(n) { return n === 0 ? "сегодня" : n === 1 ? "завтра" : n < 0 ? `${-n} дн. назад` : `через ${n} дн.`; }
+
+/* ─────────── состояние с учётом отметок ─────────── */
+function state() {
+  const t = D.today, o = ov();
+  const woke = o.wake ? o.wake.v : t.woke;
+  const mode = o.mode ? o.mode.v : t.mode;
+  const blocks = t.blocks.map(b => { const x = o["b:" + b.id]; return {...b, st: x ? (x.v === "undo" ? null : x.v) : b.st}; });
+  const goals = t.goals.map((g, i) => { const x = o["g:" + i]; return {...g, done: x ? x.v : g.done}; });
+  return {woke, mode, blocks, goals};
+}
+
+/* ─────────── отрисовка ─────────── */
+function render() {
+  if (!D) return;
+  const a = document.activeElement;
+  if (a && (a.id === "note-in" || a.id === "sp-in")) { renderLater = true; stamp(); return; }
+  renderLater = false;
+  cleanOv();
+  const S = state();
+  $("#v-today").innerHTML = today(S);
+  $("#v-week").innerHTML = week();
+  $("#v-money").innerHTML = money();
+  $("#v-food").innerHTML = food();
+  $("#v-feed").innerHTML = feed();
+  stamp();
+}
+const F = k => { const x = D.feeds?.[k]; return x && !x.error ? x : null; };
+const KIND_TINT = {work: "blue", gym: "green", stream: "violet", dinner: "orange", lunch: "orange", snack: "orange", cook: "orange", shop: "orange", sleep: "gray"};
+
+function today(S) {
+  const t = D.today, now = Date.now();
+  const bl = S.blocks;
+  const cur = bl.find(b => T(b.start) <= now && now < T(b.end) && b.st !== "done" && b.st !== "skip" && b.kind !== "sleep") ||
+              bl.find(b => T(b.start) <= now && now < T(b.end));
+  const next = bl.find(b => T(b.start) > now && b.st !== "skip" && b.st !== "done");
+  let html = `<div class="h1">${h(t.title)}</div>`;
+  const chips = [`<span class="chip blue">${h(t.work.icon)} ${h(t.work.label)}${t.work.hours ? " · " + h(t.work.hours) : ""}</span>`];
+  if (t.event) chips.push(`<span class="chip violet">${h(t.event)}</span>`);
+  if (t.note) chips.push(`<span class="chip gray">${h(t.note)}</span>`);
+  html += `<div class="chips">${chips.join("")}</div>`;
+  if (t.weather) html += `<div class="sub" style="margin-top:10px">${h(t.weather)}</div>`;
+  html += `<div class="seg glass">${[["full","🟢 Полный"],["light","🟡 Лёгкий"],["min","🔴 Минимум"]].map(([k, n]) =>
+    `<button data-mode="${k}" class="${S.mode === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  if (!S.woke) html += `<button class="cta" data-wake>☀️ Я проснулся<small>${t.wake_at ? "по плану подъём в " + h(t.wake_at) + " · " : ""}день перестроится от этого времени</small></button>`;
+  else html += `<div class="sub" style="margin:10px 2px 0">☀️ Проснулся в ${h(S.woke.length > 5 ? hm(S.woke) : S.woke)}</div>`;
+  html += msgCard() + pushCard();
+
+  if (cur || next) {
+    let inner = "";
+    if (cur) {
+      const a = T(cur.start), b = T(cur.end), p = Math.min(100, Math.max(0, (now - a) / (b - a) * 100));
+      inner += `<div class="ct">Сейчас</div><div class="row"><div style="font-size:34px">${h(cur.icon)}</div><div style="flex:1;min-width:0"><div class="name">${h(cur.name)}</div>
+        <div class="muted small">${hm(cur.start)}–${hm(cur.end)} · осталось ${dur(mins(b - now))}</div></div></div>
+        <div class="prog ${cur.kind === "gym" ? "green" : cur.kind === "work" ? "" : "orange"}"><i style="width:${p.toFixed(1)}%"></i></div>`;
+      if (cur.count && cur.st !== "done") inner += actsWide(cur);
+    }
+    if (next) inner += `${cur ? `<div style="height:1px;background:rgba(255,255,255,.12);margin:14px 0 12px"></div>` : `<div class="ct">Следующее</div>`}
+      <div class="row"><div style="font-size:${cur ? 24 : 34}px">${h(next.icon)}</div><div style="flex:1;min-width:0">${cur ? `<div class="muted small">Дальше</div>` : ""}<div class="${cur ? "" : "name"}" style="font-weight:700">${h(next.name)}</div></div>
+      <div style="text-align:right"><div class="mid" style="font-size:${cur ? 18 : 22}px">${hm(next.start)}</div><div class="muted small">${until2(next.start)}</div></div></div>`;
+    html += `<div class="card glass now tint-blue">${inner}</div>`;
+  }
+
+  if (S.goals.length) {
+    const done = S.goals.filter(g => g.done).length;
+    html += `<div class="card glass"><div class="ct">🎯 Главное сегодня<span class="more">${done} из ${S.goals.length}</span></div>` +
+      S.goals.map((g, i) => `<button class="goal ${g.done ? "on" : ""}" data-goal="${i}"><span class="box">${g.done ? "✓" : ""}</span><span>${h(g.text)}</span></button>`).join("") +
+      (t.if_then ? `<div class="muted small" style="margin-top:8px">💡 ${h(t.if_then)}</div>` : "") + `</div>`;
+  }
+
+  html += `<div class="card glass"><div class="ct">🗓 План дня<span class="more">${bl.filter(b => b.count && b.st === "done").length} из ${bl.filter(b => b.count).length}</span></div><ul class="list tl">` +
+    (bl.length ? bl.map(b => {
+      const past = T(b.end) < now, isCur = cur && cur.id === b.id;
+      const canAct = !["work", "sleep", "evening"].includes(b.kind);
+      return `<li class="${b.st || ""} ${past ? "past" : ""} ${isCur ? "cur" : ""}"><span class="tm">${hm(b.start)}</span><span class="ic">${h(b.icon)}</span>
+        <span class="nm"><div>${h(b.name)}</div><small>${b.span ? hm(b.start) + "–" + hm(b.end) : ""}${b.st === "done" ? " ✓ готово" : b.st === "skip" ? " пропущено" : ""}</small></span>
+        ${canAct ? acts(b) : ""}</li>`;
+    }).join("") : `<li class="empty">Сегодня без расписания</li>`) + `</ul></div>`;
+
+  const m = t.money, sp = F("spend");
+  if (m) {
+    const spent = sp ? sp.today_daily : 0, p = m.spend ? Math.min(100, spent / m.spend * 100) : 0;
+    html += `<div class="card glass tint-green"><div class="ct">💶 Деньги сегодня<span class="more" data-go="money">подробно ›</span></div>
+      <div class="row"><div style="flex:1"><div class="big">${num(m.spend - spent)}</div><div class="muted small">можно ещё потратить из ${num(m.spend)} лей</div></div>
+      <div style="text-align:right"><div class="mid">${m.tomorrow != null ? num(m.tomorrow) : "—"}</div><div class="muted small">завтра</div></div></div>
+      <div class="prog green"><i style="width:${p.toFixed(1)}%"></i></div>
+      ${m.move > 0 ? `<div class="banner glass tint-violet">➡️ Сразу отложи на покупки: <b>${num(m.move)}</b></div>` : ""}
+      ${m.items.length ? `<ul class="list" style="margin-top:10px">${m.items.map(x => `<li class="kv"><span>${h(x.name)}</span><b>${x.sum > 0 ? "+" : "−"}${num(Math.abs(x.sum))}</b></li>`).join("")}</ul>` : ""}</div>`;
+  }
+
+  const fd = F("food"), din = fd?.week?.[0];
+  if (din) html += `<div class="card glass tint-orange"><div class="ct">🍳 Ужин сегодня<span class="more" data-go="food">меню ›</span></div><div class="mid">${h(din.dinner)}</div><div class="muted small" style="margin-top:4px">${h(din.ingr)} · гарнир: ${h(din.side)}</div></div>`;
+
+  const streamToday = bl.some(b => b.kind === "stream") || (D.streams || []).some(s => s.dates.includes(t.date));
+  const st = F("stream");
+  if (streamToday && st) html += `<div class="card glass tint-violet"><div class="ct">🎮 Стрим сегодня</div><div class="small muted">О чём говорить</div><ul class="list">${st.talk.map(x => `<li>${h(x)}</li>`).join("")}</ul>
+    <div class="small muted" style="margin-top:8px">Заголовки для клипов</div><ul class="list">${st.hooks.map(x => `<li>${h(x)}</li>`).join("")}</ul></div>`;
+
+  const extra = [...(t.soon || []), ...(t.cal || []), ...(t.dropped || [])];
+  const notes = (F("notes") || []).filter(n => n.date === t.date);
+  if (extra.length || notes.length) html += `<div class="card glass"><div class="ct">📌 Не забыть</div><ul class="list">${notes.map(n => `<li>${h(n.text)}</li>`).join("")}${extra.map(x => `<li>${h(x)}</li>`).join("")}</ul></div>`;
+  if (t.question) html += `<div class="card glass tint-pink"><div class="ct">💬 Вопрос дня</div><div style="font-weight:650">${h(t.question)}</div></div>`;
+  html += noteCard();
+  const sv = F("svodka");
+  if (sv?.dates?.length) html += `<div class="card glass"><div class="ct">🏢 ШТАБ · ближайшее<span class="more" data-go="feed">лента ›</span></div><ul class="list">${sv.dates.slice(0, 4).map(x => `<li>${h(x)}</li>`).join("")}</ul></div>`;
+  return html;
+}
+const DR = {note: "", sp: ""};   // черновики полей: перерисовка экрана их не стирает
+let renderLater = false;
+const PEND = "den-pend";
+function pend() { try { return JSON.parse(localStorage.getItem(PEND) || "[]"); } catch (e) { return []; } }
+function addPend(k, text) { localStorage.setItem(PEND, JSON.stringify([...pend(), {k, text, ts: Date.now()}].slice(-12))); }
+function livePend(k) {   // пока Mac не учёл — показываем «⏳»
+  const built = Date.parse(D?.built || 0) || 0, keep = pend().filter(x => Date.now() - x.ts < 15 * 60e3 && built < x.ts + (x.k === "spend" ? 150e3 : 60e3));
+  localStorage.setItem(PEND, JSON.stringify(keep));
+  return keep.filter(x => x.k === k);
+}
+function noteCard() {
+  const ib = Array.isArray(F("inbox")) ? F("inbox") : [];
+  const pn = livePend("note");
+  return `<div class="card glass"><div class="ct">✍️ Записка Claude</div>
+    <textarea class="inp" id="note-in" rows="2" placeholder="Что угодно: «вес 82», «в четверг не работаю», идея…">${h(DR.note)}</textarea>
+    <button class="cta" style="padding:12px;font-size:16px;margin-top:10px" data-send="note">Отправить</button>
+    ${pn.length || ib.length ? `<ul class="list" style="margin-top:8px">${pn.map(x => `<li class="pend">⏳ ${h(x.text)}</li>`).join("")}${ib.slice(0, 3).map(x => `<li>${h(x.text)}<div class="faint small">${h(x.at)} · записано</div></li>`).join("")}</ul>` : ""}
+    <div class="faint small" style="margin-top:6px">Claude прочитает и разнесёт по планам. «вес 82» — вес, «веса …» — зал.</div></div>`;
+}
+function spendCard(sp) {
+  const hide = JSON.parse(sessionStorage.getItem("den-hide") || "[]"), last = (sp?.last || []).filter(x => !hide.includes(x.id));
+  const pn = livePend("spend");
+  return `<div class="card glass tint-green"><div class="ct">➕ Записать трату</div>
+    <div class="row" style="gap:8px"><input class="inp" id="sp-in" enterkeyhint="send" autocomplete="off" placeholder="стики 21 · Penny 54 хлеб" value="${h(DR.sp)}"><button class="go" data-send="spend" aria-label="Записать">✓</button></div>
+    <div class="quick">${[["🚬 стики 21", "стики 21"], ["🍞 еда", "еда "], ["🧩 мелочи", "мелочи "], ["🚇 проезд", "проезд "], ["🛒 покупка", ""]].map(([n, q]) => `<button data-quick="${h(q)}">${n}</button>`).join("")}</div>
+    ${pn.length || last.length ? `<ul class="list" style="margin-top:8px">${pn.map(x => `<li class="kv pend"><span>⏳ ${h(x.text)}</span><b class="faint small">записываю</b></li>`).join("")}
+      ${last.map(x => `<li class="kv"><span>${h(x.cat)}${x.what ? ` <span class="faint small">${h(x.what)}</span>` : ""}<br><span class="faint small">${h(x.day.slice(8, 10) + "." + x.day.slice(5, 7))}</span></span><span class="row" style="gap:10px"><b>${num(x.sum)}</b><button class="x" data-undo="${x.id}" aria-label="Убрать">✕</button></span></li>`).join("")}</ul>` : ""}
+    <div class="faint small" style="margin-top:6px">«стики 21» пишется сразу, остальное разберёт Claude — ответ придёт уведомлением.</div></div>`;
+}
+function msgList() { const m = D.msgs; return Array.isArray(m) ? m : []; }
+function msgCard() {
+  const read = localStorage.getItem("den-msg-read") || "", ms = msgList(), i = ms.findIndex(x => x.id === read);
+  const fresh = ms.slice(i + 1).filter(x => Date.now() - Date.parse(x.at) < 3 * 864e5).reverse().slice(0, 3);
+  if (!fresh.length) return "";
+  return `<div class="card glass tint-pink msg"><div class="ct">💬 От Claude<span class="more" data-msgok>прочитал ✓</span></div>` +
+    fresh.map(x => `<div class="mrow"><div style="font-weight:650">${h(x.text)}</div><div class="muted small">${h(x.at.slice(8, 10) + "." + x.at.slice(5, 7) + " " + x.at.slice(11, 16))}</div></div>`).join("") + `</div>`;
+}
+function pushState() {
+  if (!D?.push?.vapid) return "none";
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return ios && !standalone ? "install" : "none";
+  if (Notification.permission === "denied") return "denied";
+  const mine = localStorage.getItem("den-push");
+  if (Notification.permission === "granted" && mine) return (D.push.ids || []).includes(mine) ? "on" : "wait";
+  return "off";
+}
+function pushCard() {
+  const s = pushState();
+  if (s === "off") return `<div class="card glass tint-blue"><div class="ct">🔔 Напоминания на телефон</div><div class="small">За 10 минут до дела, «Вышел?» и сообщения от Claude — прямо от «Дня», без Telegram.</div><button class="cta" data-push>Включить уведомления</button></div>`;
+  if (s === "install") return `<div class="card glass tint-blue"><div class="ct">🔔 Чтобы приходили напоминания</div><div class="small">Внизу Safari: <b>Поделиться</b> → <b>На экран «Домой»</b>, потом открой «День» с иконки и нажми «Включить уведомления».</div></div>`;
+  if (s === "denied") return `<div class="card glass"><div class="ct">🔕 Уведомления выключены</div><div class="small muted">Включить: Настройки iPhone → Уведомления → День → Допуск уведомлений.</div></div>`;
+  if (s === "wait") return `<div class="sub" style="margin:10px 2px 0">🔔 Уведомления: Mac подключает телефон…</div>`;
+  return "";
+}
+const sid = async ep => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ep)))].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
+async function send(m) {   // на Mac, без отметки на экране
+  const q = JSON.parse(localStorage.getItem(OUT) || "[]");
+  q.push(await seal({...m, id: crypto.getRandomValues(new Uint32Array(2)).join("-"), day: D.today.date, ts: new Date().toISOString()}));
+  localStorage.setItem(OUT, JSON.stringify(q.slice(-50)));
+  followUntil = Date.now() + 6 * 60e3;
+  flush();
+}
+async function sendSub(sub) {
+  const j = sub.toJSON();
+  localStorage.setItem("den-push", await sid(j.endpoint)); localStorage.setItem("den-push-at", String(Date.now()));
+  await send({a: "push", sub: {endpoint: j.endpoint, keys: j.keys}});
+}
+async function enablePush() {
+  try {
+    const p = await Notification.requestPermission();   // первым делом — iPhone спрашивает только по нажатию
+    if (p !== "granted") { toast("Без разрешения напоминания не придут"); return render(); }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(D.push.vapid)});
+    await sendSub(sub);
+    toast("Готово 🔔 Сейчас придёт пробное уведомление");
+  } catch (e) { toast("Не получилось: " + (e.message || e)); }
+  render();
+}
+async function checkPush() {   // подписка потерялась на Mac или сменилась на телефоне — отправить заново (не чаще раза в 10 минут)
+  try {
+    if (!D?.push?.vapid || !("PushManager" in window) || Notification.permission !== "granted" || !localStorage.getItem("den-push")) return;
+    if (Date.now() - Number(localStorage.getItem("den-push-at") || 0) < 10 * 60e3) return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(D.push.vapid)});
+    if (!(D.push.ids || []).includes(await sid(sub.endpoint))) await sendSub(sub);
+  } catch (e) { /* попробуем при следующем открытии */ }
+}
+const SVG = {
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  skip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 6 7 6-7 6M13 6l7 6-7 6"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H9"/></svg>'};
+function until2(iso) { const m = mins(T(iso) - Date.now()); return m <= 0 ? "сейчас" : "через " + dur(m); }
+function acts(b) {
+  if (b.st === "done" || b.st === "skip") return `<span class="acts"><button class="ab" data-b="${h(b.id)}" data-act="undo" aria-label="Вернуть">${SVG.undo}</button></span>`;
+  return `<span class="acts"><button class="ab ok" data-b="${h(b.id)}" data-act="done" aria-label="Готово">${SVG.ok}</button><button class="ab no" data-b="${h(b.id)}" data-act="skip" aria-label="Пропустить">${SVG.skip}</button></span>`;
+}
+function actsWide(b) {
+  const label = {out: "🏠 Вышел", stream: "🎮 Эфир прошёл", gym: "💪 Готово"}[b.kind] || "✓ Готово";
+  return `<div class="row" style="gap:8px;margin-top:6px"><button class="cta" style="margin:0;padding:12px;font-size:16px;flex:2" data-b="${h(b.id)}" data-act="done">${label}</button>
+    <button class="chip" style="flex:1;justify-content:center;padding:12px" data-b="${h(b.id)}" data-act="skip">Пропустить</button></div>`;
+}
+
+function week() {
+  const w = D.week || [], tdy = D.today.date;
+  let html = `<div class="h1">Неделя</div><div class="sub">14 дней: смены, стримы, события</div>`;
+  html += `<div class="card glass"><div>` + w.map(d => {
+    const chips = [`<span class="chip ${d.work.label.match(/выход|отдых/i) ? "green" : "blue"}">${h(d.work.icon)} ${h(d.work.label)}${d.work.hours ? " " + h(d.work.hours) : ""}</span>`];
+    (d.stream || []).forEach(s => chips.push(`<span class="chip violet">🎮 ${h(s)}</span>`));
+    if (d.event) chips.push(`<span class="chip orange">${h(d.event)}</span>`);
+    return `<div class="day ${d.date === tdy ? "today" : ""}"><div class="d"><small>${h(d.wd)}</small><b>${h(d.dm.slice(0, 2))}</b></div><div class="w"><div class="chips">${chips.join("")}</div>${d.note ? `<div class="faint small" style="margin-top:4px">${h(d.note)}</div>` : ""}</div></div>`;
+  }).join("") + `</div></div>`;
+  const sr = D.streams || [];
+  html += `<div class="card glass tint-violet"><div class="ct">🎮 Стримы GTA</div>` + (sr.length ? `<ul class="list">${sr.map(s => `<li class="kv"><span>${h(s.when)} · ${h(s.what)}</span><b>${s.ok ? "✅ да" : "⏳ ждёт «да»"}</b></li>`).join("")}</ul>` : `<div class="empty">Дней пока нет — их пишет Claude на Windows</div>`) + `</div>`;
+  const notes = F("notes") || [];
+  if (notes.length) html += `<div class="card glass"><div class="ct">📝 Заметки бота дня</div><ul class="list">${notes.map(n => `<li><span class="tag">${dmy(n.date)}</span>${h(n.text)}</li>`).join("")}</ul></div>`;
+  return html;
+}
+
+function money() {
+  const m = F("money") || {}, t = D.today.money, sp = F("spend");
+  let html = `<div class="h1">Деньги</div><div class="sub">по линии денег · траты пиши здесь</div>`;
+  if (t) {
+    const spent = sp ? sp.today_daily : 0, p = t.spend ? Math.max(0, Math.min(100, (t.spend - spent) / t.spend * 100)) : 0;
+    html += `<div class="card glass tint-green"><div class="row"><div class="ring" style="--p:${p.toFixed(0)}"><div><b>${num(t.spend - spent)}</b><small>можно ещё</small></div></div>
+      <div style="flex:1"><div class="kv"><span class="muted">На день</span><b>${num(t.spend)}</b></div><div class="kv"><span class="muted">Потрачено</span><b>${num(spent)}</b></div>
+      <div class="kv"><span class="muted">Завтра</span><b>${t.tomorrow != null ? num(t.tomorrow) : "—"}</b></div></div></div></div>`;
+  }
+  html += spendCard(sp);
+  if (m.hand != null) html += `<div class="grid2" style="margin:12px 0"><div class="card glass"><div class="ct">👛 На руках</div><div class="mid">${num(m.hand)}</div></div><div class="card glass tint-violet"><div class="ct">🏦 Отложено</div><div class="mid">${num(m.fund)}</div></div></div>`;
+  if (m.next_in) { const n = until(m.next_in.date); html += `<div class="card glass tint-blue"><div class="ct">💰 Следующие деньги</div><div class="kv"><span class="mid">+${num(m.next_in.sum)}</span><b>${dmy(m.next_in.date)} · ${inDays(n)}</b></div><div class="muted small">${h(m.next_in.what)}</div></div>`; }
+  if (m.buys?.length) html += `<div class="card glass tint-orange"><div class="ct">🛍 Покупки из отложенного</div><ul class="list">${m.buys.map(b => `<li class="kv"><span><b>${h(b.name)}</b><br><span class="muted small">${dmy(b.date)} · ${inDays(until(b.date))}</span></span><b>${num(b.sum)}</b></li>`).join("")}</ul></div>`;
+  if (m.save_plan) { const p = Math.min(100, m.saved / m.save_plan * 100); html += `<div class="card glass tint-violet"><div class="ct">🐷 Отложка 10 + 10 %</div><div class="kv"><span class="mid">${num(m.saved)}</span><b class="muted">из ${num(m.save_plan)} к ${dmy(m.end.date)}</b></div><div class="prog"><i style="width:${p.toFixed(1)}%"></i></div></div>`; }
+  if (m.upcoming?.length) html += `<div class="card glass"><div class="ct">📅 Ближайшие платежи</div><ul class="list">${m.upcoming.map(x => `<li class="kv"><span>${h(x.name)}<br><span class="faint small">${dmy(x.date)}</span></span><b>−${num(x.sum)}</b></li>`).join("")}</ul></div>`;
+  if (sp) html += `<div class="card glass"><div class="ct">🧾 Траты за месяц<span class="more">${num(sp.month)} лей</span></div>${sp.top.length ? `<ul class="list">${sp.top.map(([c, s]) => `<li class="kv"><span>${h(c)}</span><b>${num(s)}</b></li>`).join("")}</ul>` : `<div class="empty">Пока ничего не записано — запиши первую трату выше</div>`}</div>`;
+  if (m.end) html += `<div class="card glass"><div class="kv"><span class="muted">Свободных к ${dmy(m.end.date)}</span><b class="mid">${num(m.end.total)}</b></div></div>`;
+  return html;
+}
+
+function food() {
+  const f = F("food");
+  let html = `<div class="h1">Еда</div><div class="sub">ужины недели, рацион, закупки</div>`;
+  if (!f) return html + `<div class="card glass empty">Меню не загрузилось</div>`;
+  const d0 = f.week[0];
+  html += `<div class="card glass tint-orange"><div class="ct">🍳 Сегодня на ужин</div><div class="h1" style="font-size:28px;margin:0">${h(d0.dinner)}</div><div class="muted" style="margin-top:6px">${h(d0.ingr)}</div><div class="chips"><span class="chip orange">🍚 ${h(d0.side)}</span></div></div>`;
+  html += `<div class="card glass"><div class="ct">🗓 Ужины на неделю</div><ul class="list">${f.week.map((d, i) => `<li class="kv"><span><span class="tag">${h(d.wd)} ${h(d.dm)}</span>${h(d.dinner)}</span><b class="muted small">${h(d.side)}</b></li>`).join("")}</ul></div>`;
+  const sec = (title, arr, tint) => arr?.length ? `<div class="card glass ${tint || ""}"><div class="ct">${title}</div><ul class="list">${arr.map(x => `<li>${h(x)}</li>`).join("")}</ul></div>` : "";
+  html += sec("🥗 Рацион на день", f.day, "tint-green") + sec("👨‍🍳 Готовка", f.cook) + sec("🛒 Что брать в Penny", f.penny, "tint-blue") + sec("📦 Закупки по неделям", f.weeks) + sec("🧺 Список на месяц", f.month);
+  return html;
+}
+
+let SUB = sessionStorage.getItem("den-sub") || "shtab";
+function feed() {
+  const u = F("utro"), news = F("news") || [], sv = F("svodka"), m = F("money") || {};
+  const list = (title, arr, f, tint) => arr?.length ? `<div class="card glass ${tint || ""}"><div class="ct">${title}</div><ul class="list">${arr.map(f).join("")}</ul></div>` : "";
+  const li = x => `<li>${h(x)}</li>`;
+  const nn = (u?.ai?.length || 0) + news.length, nj = u?.jobs?.length || 0;
+  const made = u?.made ? u.made.slice(8, 10) + "." + u.made.slice(5, 7) + " " + u.made.slice(11, 16) : "";
+  let html = `<div class="h1">Лента</div><div class="sub">ШТАБ, новости и вакансии</div>`;
+  html += `<div class="seg glass">${[["shtab", "🏢 ШТАБ"], ["news", "🤖 Новости " + nn], ["jobs", "💼 Вакансии " + nj]].map(([k, n]) =>
+    `<button data-sub="${k}" class="${SUB === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="sub-${SUB}">`;
+
+  html += `<div class="subv" data-s="shtab">`;
+  const ms = msgList().slice().reverse();
+  if (ms.length) html += list("💬 От Claude", ms.slice(0, 8), x => `<li><b>${h(x.text)}</b><div class="muted small">${h(x.at.slice(8, 10) + "." + x.at.slice(5, 7) + " " + x.at.slice(11, 16))}</div></li>`, "tint-pink");
+  if (sv) {
+    html += `<div class="sub" style="margin:12px 2px 0">СВОДКА ШТАБа · обновлена ${h(sv.updated)}</div>`;
+    const b = (m.buys || [])[0];
+    if (b) { const n = until(b.date); html += `<div class="card glass tint-violet"><div class="ct">⏳ До покупки</div><div class="row"><div class="big">${n}</div><div><b>дн. до ${h(b.name)}</b><div class="muted small">${dmy(b.date)} · ${num(b.sum)} лей из отложенного</div></div></div></div>`; }
+    html += list("🟢 Сейчас делаем", sv.now, li, "tint-blue") + list("📅 Ближайшие даты", sv.dates, li) + list("🕑 Последние решения", sv.decided, li, "tint-violet") +
+      list("📥 Задачи", sv.tasks, li, "tint-orange") + list("⏸ На паузе и что вернулось", sv.paused, li);
+  } else html += `<div class="card glass empty">СВОДКА не загрузилась</div>`;
+  if (u?.shtab?.projects?.length) html += `<div class="card glass"><div class="ct">📂 Проекты · «Утро» ${h(made)}</div><div class="proj">${u.shtab.projects.map(p => `<div class="p"><b>${h(p.icon)} ${h(p.name)}</b><small>${h(p.state)}</small><small>${h(p.line)}</small></div>`).join("")}</div></div>`;
+  html += `</div><div class="subv" data-s="news">`;
+  if (u) html += `<div class="sub" style="margin:12px 2px 0">«Утро» · ${h(made)}</div>` + list("⚡ Срочное", u.action, li, "tint-pink") +
+    list("🤖 Новости ИИ", u.ai, x => `<li class="item"><div class="t">${x.url ? `<a href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : h(x.title)}</div>${x.what ? `<p>${h(x.what)}</p>` : ""}${x.use ? `<p>👉 ${h(x.use)}</p>` : ""}</li>`, "tint-blue") +
+    list("📖 Слова дня", u.words, x => `<li><b>${h(x.word)}</b> — <span class="muted">${h(x.meaning)}</span></li>`);
+  html += list("📰 Последние новости", news, x => `<li class="kv"><span>${h(x.t)}</span><b class="faint small">${h((x.d || "").slice(8, 10) + "." + (x.d || "").slice(5, 7))}</b></li>`);
+  if (!u && !news.length) html += `<div class="card glass empty">Новостей пока нет</div>`;
+  html += `</div><div class="subv" data-s="jobs">`;
+  html += nj ? list(`💼 Вакансии · ${nj} · «Утро» ${h(made)}`, u.jobs, j => `<li class="item"><div class="t">${j.url ? `<a href="${h(j.url)}" target="_blank" rel="noopener">${h(j.title)}</a>` : h(j.title)}</div>
+    <div class="chips" style="margin-top:6px">${j.org ? `<span class="chip gray">${h(j.org)}</span>` : ""}${j.place ? `<span class="chip blue">${h(j.place)}</span>` : ""}${j.fit ? `<span class="chip green">${h(j.fit)}</span>` : ""}</div>
+    ${j.short ? `<p>${h(j.short)}</p>` : ""}${j.plus ? `<p>👍 ${h(j.plus)}</p>` : ""}${j.risk ? `<p>⚠️ ${h(j.risk)}</p>` : ""}</li>`, "tint-green")
+    : `<div class="card glass empty">Вакансий пока нет — их собирает «Утро» в 09:00</div>`;
+  return html + `</div></div>`;
+}
+
+/* ─────────── шапка ─────────── */
+function stamp() {
+  const el = $("#stamp"), dot = $("#dot");
+  if (!D) { el.textContent = navigator.onLine ? "загружаю…" : "нет интернета"; return; }
+  const age = mins(Date.now() - (Date.parse(D.built) || 0));
+  const q = JSON.parse(localStorage.getItem(OUT) || "[]").length;
+  let s = age < 1 ? "обновлено только что" : `обновлено ${age < 60 ? age + " мин" : Math.round(age / 60) + " ч"} назад`;
+  if (q) s += ` · ${q} отметк${q === 1 ? "а ждёт" : "и ждут"} сети`;
+  if (!navigator.onLine) s = "без интернета · " + s;
+  if (age > 40) s += " · Mac, похоже, спит";
+  el.textContent = s;
+  dot.className = "dot" + (age > 40 ? " bad" : age > 15 || q ? " warn" : "");
+}
+let tt;
+function toast(s) { const el = $("#toast"); el.textContent = s; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2200); }
+function lockScreen(msg) { $("#lock").classList.add("on"); if (msg) $("#lock p").textContent = msg; }
+
+/* ─────────── нажатия ─────────── */
+function go(v) {
+  document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  sessionStorage.setItem(TAB, v); window.scrollTo({top: 0, behavior: "instant" in window ? "instant" : "auto"});
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("button, [data-go], [data-msgok]");
+  if (!el) return;
+  if (el.dataset.v) return go(el.dataset.v);
+  if (el.dataset.go) return go(el.dataset.go);
+  if (el.id === "refresh") return load(true);
+  if (el.dataset.sub) { SUB = el.dataset.sub; sessionStorage.setItem("den-sub", SUB); $("#v-feed").innerHTML = feed(); return; }
+  if (el.id === "keyok") {
+    const v = $("#keyin").value.trim(), m = v.match(/([A-Za-z0-9_-]{43})/);
+    if (!m) return toast("Не вижу ключа в этой строке");
+    localStorage.setItem(LS, m[1]); K = m[1]; $("#lock").classList.remove("on"); localStorage.removeItem(BLOB); return load(true);
+  }
+  if (!D) return;
+  if (el.dataset.push !== undefined) return enablePush();
+  if (el.dataset.send === "note") {
+    const v = ($("#note-in").value || "").trim();
+    if (!v) { $("#note-in").focus(); return toast("Напиши пару слов"); }
+    DR.note = ""; addPend("note", v); $("#note-in").blur(); send({a: "note", text: v}); render(); return toast("Записал ✍️ Claude прочитает");
+  }
+  if (el.dataset.send === "spend") return sendSpend(($("#sp-in").value || "").trim());
+  if (el.dataset.quick !== undefined) {
+    const q = el.dataset.quick;
+    if (/\d/.test(q)) return sendSpend(q);
+    DR.sp = q; render(); const i = $("#sp-in"); i.focus(); i.setSelectionRange(q.length, q.length); return;
+  }
+  if (el.dataset.undo) {
+    const id = +el.dataset.undo, it = (F("spend")?.last || []).find(x => x.id === id);
+    if (!confirm(`Убрать трату${it ? ` «${it.cat} ${num(it.sum)}»` : ""}?`)) return;
+    const hide = JSON.parse(sessionStorage.getItem("den-hide") || "[]"); sessionStorage.setItem("den-hide", JSON.stringify([...hide, id]));
+    send({a: "spend_del", sid: id}); render(); return toast("Убираю ↩️");
+  }
+  if (el.dataset.msgok !== undefined) { const ms = msgList(); if (ms.length) localStorage.setItem("den-msg-read", ms[ms.length - 1].id); return render(); }
+  if (el.dataset.wake !== undefined) return mark({a: "wake"}, "wake", new Date().toTimeString().slice(0, 5), "Доброе утро ☀️ День перестроится");
+  if (el.dataset.mode) { const v = el.dataset.mode; if (state().mode === v) return; return mark({a: "mode", v}, "mode", v, {full: "Обычный день 🟢", light: "Лёгкий день 🟡", min: "Минимум 🔴 — этого достаточно"}[v]); }
+  if (el.dataset.goal !== undefined) { const i = +el.dataset.goal, on = !state().goals[i].done; return mark({a: "goal", i, on}, "g:" + i, on, on ? "Цель выполнена 🎯" : "Снял отметку"); }
+  if (el.dataset.b) {
+    const act = el.dataset.act, b = D.today.blocks.find(x => x.id === el.dataset.b);
+    const S = state();
+    if (act !== "undo" && !S.woke && b && b.kind !== "out") { const o = ov(); o.wake = {v: new Date().toTimeString().slice(0, 5), ts: Date.now()}; setOv(o); }
+    return mark({a: "block", b: el.dataset.b, act}, "b:" + el.dataset.b, act, act === "done" ? (b?.kind === "out" ? "Хорошей дороги 🏠 Вечер перестроится" : "Готово ✓") : act === "skip" ? "Пропустили, идём дальше" : "Вернул");
+  }
+});
+
+function sendSpend(v) {
+  if (!v) { $("#sp-in")?.focus(); return toast("Напиши трату: «стики 21»"); }
+  if (!/\d/.test(v)) { $("#sp-in")?.focus(); return toast("Добавь сумму: «" + v.trim() + " 30»"); }
+  DR.sp = ""; addPend("spend", v); $("#sp-in")?.blur(); send({a: "spend", text: v}); render();
+  toast("Отправил 💶 ответ придёт уведомлением");
+}
+document.addEventListener("input", e => { if (e.target.id === "note-in") DR.note = e.target.value; if (e.target.id === "sp-in") DR.sp = e.target.value; });
+document.addEventListener("keydown", e => { if (e.target.id === "sp-in" && e.key === "Enter") { e.preventDefault(); sendSpend(e.target.value.trim()); } });
+document.addEventListener("focusout", () => setTimeout(() => { if (renderLater && !["note-in", "sp-in"].includes(document.activeElement?.id)) render(); }, 150));
+
+/* ─────────── жизнь приложения ─────────── */
+setInterval(() => {
+  if (localStorage.getItem(OUT) && localStorage.getItem(OUT) !== "[]") flush();   // отметки, застрявшие без сети
+  if (document.visibilityState === "visible") { if (Date.now() < followUntil || Date.now() - lastOk > 120e3) load(); else render(); }
+}, 30e3);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { load(); flush(); } });
+addEventListener("online", () => { flush(); load(); });
+addEventListener("offline", stamp);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.go) { go(e.data.go); load(); } });
+const TABQ = new URLSearchParams(location.search).get("tab");
+go(["today", "week", "money", "food", "feed"].includes(TABQ) ? TABQ : sessionStorage.getItem(TAB) || "today");
+boot();
+</script>
+</body>
+</html>

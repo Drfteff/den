@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="День">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>День</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<!--
+  «День» (новый, главный с 09.12.2026): главный экран «Командный центр» + 9 плиток-разделов, экраны-слои
+  как в iOS, свайп назад, строка команд по разделам с голосом. Данные — data.enc (шифр), нажатия — ntfy → бот дня.
+  Та же страница лежит и в /den/new/ (значок «День 2»). Старая версия — в истории git (до коммита 09.12).
+-->
+<style>
+:root{--c:#3BE7FF;--p:#9B5CFF;--r:#FF4D5E;--y:#FFB020;--g:#3DDC97;--t:rgba(240,244,252,.94);--m:rgba(235,240,250,.62);--f:rgba(235,240,250,.42);
+ --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#000;color:var(--t);font:500 16px/1.35 Onest,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{min-height:100dvh}
+button,input{font:inherit;color:inherit;border:0;background:none;outline:none}
+button{cursor:pointer}
+input{-webkit-user-select:text;user-select:text}
+.bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(70% 34% at 50% 8%,rgba(155,92,255,.3),transparent 70%),radial-gradient(60% 30% at 0% 60%,rgba(59,231,255,.12),transparent 70%),radial-gradient(60% 30% at 100% 100%,rgba(155,92,255,.18),transparent 70%)}
+/* карточки без размытия фона (09.12): размытие под каждой карточкой и было главным тормозом при переходах */
+.glass{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.1)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.muted{color:var(--m)}.faint{color:var(--f)}.small{font-size:13.5px}
+/* экраны-слои, как в iOS (09.12): новый въезжает справа, старый уходит влево и темнеет; свайп вправо — назад */
+:root{--ios:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+/* --H — высота экрана в приложении с иконки: iOS 26 после клавиатуры «укорачивает» окно, снизу оставалась чёрная полоса */
+#stage{position:fixed;left:0;right:0;top:0;bottom:calc(100% - var(--H,100%));overflow:hidden}
+.scr{position:absolute;inset:0;overflow:hidden;background:radial-gradient(70% 30% at 50% 6%,rgba(155,92,255,.28),transparent 70%),radial-gradient(60% 30% at 0% 60%,rgba(59,231,255,.1),transparent 70%),#000;box-shadow:-12px 0 30px rgba(0,0,0,.55);will-change:transform}
+/* сверху — плавная тень под строкой состояния: текст уходит под неё, а не размывается */
+.scr::after{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--st) + 16px);background:linear-gradient(#000 50%,rgba(0,0,0,0));pointer-events:none;z-index:4}
+.scr.under{visibility:hidden}
+.scr .in{position:relative;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding:calc(var(--st) + 20px) 16px calc(var(--sb) + 100px);display:flex;flex-direction:column;gap:9px}
+.scr .in>*{flex-shrink:0}
+.scr .dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
+/* главный */
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hd b{font:700 23px/1.15 Unbounded,sans-serif;display:block;letter-spacing:-.01em}
+.hd small{font-size:14.5px;color:var(--m);display:block;margin-top:4px}
+.bell{position:relative;width:46px;height:46px;border-radius:23px;display:grid;place-items:center;flex:none}
+.bell svg{width:22px;height:22px}
+.bell em{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--r);font:700 12px/20px "JetBrains Mono",monospace;font-style:normal;text-align:center}
+.rings{display:flex;align-items:center;gap:14px;padding:11px 14px;border-radius:24px}
+.rings svg{flex:none}
+.rl{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+.rl div{display:flex;align-items:center;gap:8px;font-size:14px}
+.rl i{width:10px;height:10px;border-radius:5px;flex:none}
+.rl span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl b{font:700 13px "JetBrains Mono",monospace;color:rgba(235,240,250,.78);white-space:nowrap}
+.xp{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:14px;border-radius:18px;text-align:left;width:100%}
+.xp b{font:700 14px "JetBrains Mono",monospace;color:var(--c)}
+.bar{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--c),var(--p))}
+.alert{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:18px;background:linear-gradient(135deg,rgba(255,59,78,.3),rgba(255,59,78,.08));border:1px solid rgba(255,95,110,.5);text-align:left;width:100%}
+.alert b{font-size:15.5px;display:block}.alert small{font-size:13.5px;color:rgba(255,225,228,.78);display:block}
+.alert .n{font:700 22px "JetBrains Mono",monospace;color:#FF6B78;width:30px;text-align:center;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(92px,1fr);gap:8px;flex:1}
+.tile{padding:10px 10px 9px;border-radius:18px;display:flex;flex-direction:column;justify-content:flex-start;position:relative;text-align:left;min-width:0}
+.tile,.btn,.hb,.sc,.cell,.back,.bell,.xp,.alert,.nt .acts button,.chips button,.tgc,.pc,.ck,.news .nh{transition:transform .5s var(--spring),background-color .25s,opacity .25s}
+.tile:active,.btn:active,.hb:active,.sc:active,.cell:active,.back:active,.bell:active,.xp:active,.alert:active,.nt .acts button:active,.chips button:active,.pc:active,.ck:active{transform:scale(.94);transition-duration:.12s}
+.tgc:active,.news .nh:active{transform:scale(.98);transition-duration:.12s}
+.tile .ib{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:color-mix(in srgb,var(--k) 24%,transparent);border:1px solid color-mix(in srgb,var(--k) 45%,transparent);margin-bottom:auto}
+.tile b{font-size:16px;font-weight:650;line-height:1.15;margin-top:8px}
+.tile small{font-size:13px;line-height:1.3;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tile em{position:absolute;top:9px;right:9px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;font:700 12px/20px "JetBrains Mono",monospace;font-style:normal;text-align:center;background:var(--r)}
+.tile em.c{background:#1FB6D9}
+/* строка команд внизу: знает, в каком ты разделе, и отправляет туда; микрофон — голосом */
+#dock{position:fixed;left:10px;right:10px;bottom:calc(100% - var(--H,100%) + var(--sb) + 8px);z-index:15}
+/* под строкой — затемнение до низа экрана: содержимое уходит под строку плавно, без рваного края */
+#dock::before{content:"";position:absolute;left:-10px;right:-10px;top:-30px;bottom:calc(-1 * var(--sb) - 40px);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.86) 45%);pointer-events:none;z-index:-1}
+/* клавиатура открыта — строка садится прямо на неё */
+#dock.kb{bottom:4px}
+#dock.kb::before{bottom:-4px}
+.cmd{position:relative;height:58px;border-radius:21px;display:flex;align-items:center;gap:7px;padding:0 7px;background:rgba(20,20,28,.74);border:1px solid rgba(59,231,255,.26);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);box-shadow:0 12px 34px rgba(0,0,0,.55)}
+.ctx{height:44px;padding:0 11px 0 9px;border-radius:15px;background:rgba(255,255,255,.09);display:flex;align-items:center;gap:5px;font-size:14px;font-weight:650;white-space:nowrap;flex:none;transition:transform .5s var(--spring)}
+.ctx:active{transform:scale(.92);transition-duration:.12s}
+.ctx.flip{animation:flip .55s var(--spring)}
+@keyframes flip{from{transform:translateY(10px) scale(.7);opacity:0}}
+.cmd input{flex:1;min-width:0;font:500 16px Onest,sans-serif;color:var(--t)}
+.cmd input::placeholder{color:var(--f)}
+.slot{position:relative;width:44px;height:44px;flex:none}
+.slot>button{position:absolute;inset:0;border-radius:15px;display:grid;place-items:center;transition:transform .45s var(--spring),opacity .2s}
+.slot svg{width:21px;height:21px}
+.mic{background:rgba(255,255,255,.1)}
+.go{background:linear-gradient(135deg,var(--c),var(--p));color:#000}
+#dock.typed .mic,#dock:not(.typed) .go{transform:scale(.3) rotate(-30deg);opacity:0;pointer-events:none}
+.eq{display:none;gap:3px;align-items:center;height:20px}
+.eq i{width:3.5px;height:100%;border-radius:2px;background:#fff;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.15s}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+#dock.rec .mic{background:linear-gradient(135deg,#FF4D5E,#FF5FA2)}
+#dock.rec .mic svg{display:none}#dock.rec .eq{display:flex}
+#dock.rec .cmd{animation:glow 1.3s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 0 1px rgba(255,95,162,.5),0 12px 34px rgba(0,0,0,.55)}to{box-shadow:0 0 0 2px rgba(155,92,255,.9),0 0 34px rgba(255,95,162,.45)}}
+.hint{position:absolute;left:6px;right:6px;bottom:100%;margin-bottom:8px;padding:10px 14px;border-radius:16px;background:rgba(20,20,28,.9);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);font-size:14.5px;line-height:1.3;transform:translateY(10px) scale(.97);opacity:0;transition:transform .45s var(--spring),opacity .2s;pointer-events:none}
+.hint.on{opacity:1;transform:none}
+.hint small{display:block;color:var(--f);font-size:12.5px;margin-top:2px}
+/* разделы */
+.nav{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.nav h2{font:700 21px Unbounded,sans-serif;flex:1}
+.back{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;flex:none}
+.back svg{width:20px;height:20px}
+.card{border-radius:22px;padding:14px 15px}
+.ct{font-weight:650;font-size:16px;margin-bottom:8px}
+.big{font:700 40px/1.05 "JetBrains Mono",monospace}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{border-radius:15px;padding:12px 10px;font-weight:650;font-size:15px;text-align:center;background:rgba(255,255,255,.09)}
+.btn.pri{background:linear-gradient(135deg,var(--c),var(--p));color:#000}
+.btn.red{background:rgba(255,77,94,.2);color:#FF8A95}
+.btn.on{background:linear-gradient(135deg,#6C8CFF,#9B5CFF);color:#fff}
+.li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07);font-size:15px}
+.li:first-of-type{border-top:0}
+.li span:last-child{font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.lt span{font-family:inherit!important;white-space:normal!important}
+.plus{color:var(--g)}.minus{color:#FF8A95}
+.steps{margin:12px 0 8px 20px;display:flex;flex-direction:column;gap:7px;font-size:15px;line-height:1.35}.steps b{font-weight:700}
+.sn{padding:8px 0;border-top:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:3px}.sn:first-of-type{border-top:0}
+.sn b{font-size:15px}.sn span{font-size:14px;color:var(--m);line-height:1.38}
+.lnd{padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}.lnd:first-child{border-top:0}
+.lnd.now .lnh b{color:var(--c)}
+.lnh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin-bottom:3px}.lnh span{font-size:13px}
+.lni{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--m);padding:1px 0}
+.inp{width:100%;height:48px;border-radius:14px;background:rgba(255,255,255,.08);padding:0 14px;font-size:17px}
+.verdict{margin-top:10px;border-radius:16px;padding:12px 14px;font-size:15px}
+.verdict b{display:block;font-size:18px;margin-bottom:3px}
+.v2{background:rgba(61,220,151,.14);border:1px solid rgba(61,220,151,.4)}
+.v1{background:rgba(255,176,32,.13);border:1px solid rgba(255,176,32,.4)}
+.v0{background:rgba(255,77,94,.14);border:1px solid rgba(255,95,110,.45)}
+/* дом */
+.scenes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sc{display:flex;align-items:center;gap:11px;padding:12px;border-radius:20px;text-align:left}
+.sc .ic{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;font-size:25px;flex:none}
+.sc b{font-size:16.5px;display:block}.sc small{font-size:13px;color:var(--m);display:block;line-height:1.25}
+.sc.add{border-style:dashed;background:transparent}
+.tvs{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.seg{display:flex;background:rgba(255,255,255,.06);border-radius:13px;padding:3px;margin-top:9px}
+.seg button{flex:1;padding:9px 0;border-radius:11px;font-weight:650;font-size:15px;color:var(--m)}
+.seg button.on{background:linear-gradient(135deg,#6C8CFF,#9B5CFF);color:#fff}
+.seg button.off{background:rgba(255,255,255,.16);color:#fff}
+.hgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.hb{border-radius:14px;padding:11px 4px;background:rgba(255,255,255,.08);font-size:14px;text-align:center;line-height:1.2}
+.hb i{font-style:normal;display:block;font-size:20px;margin-bottom:3px}
+/* календарь */
+.mhd{display:flex;align-items:center;gap:8px}
+.mhd b{font:700 19px Unbounded,sans-serif;flex:1}
+.mhd button{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.08);font-size:18px}
+.mch{display:flex;gap:6px;overflow-x:auto;margin:10px -15px 2px;padding:0 15px;scrollbar-width:none}
+.mch::-webkit-scrollbar{display:none}
+.mch button{flex:none;padding:7px 11px;border-radius:11px;background:rgba(255,255,255,.07);font-size:13.5px;font-weight:600;color:var(--m)}
+.mch button.on{background:rgba(59,231,255,.18);color:#fff;box-shadow:inset 0 0 0 1px rgba(59,231,255,.45)}
+.mhd button:disabled{opacity:.3}
+.wdh{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px;font-size:12px;color:var(--f);text-align:center}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:5px}
+.cell{aspect-ratio:1/1.12;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;font:700 15px "JetBrains Mono",monospace}
+.cell small{font:600 9.5px Onest,sans-serif;opacity:.85;margin-top:1px;white-space:nowrap}
+.cell.F{background:rgba(255,77,94,.42)}.cell.H{background:rgba(255,176,32,.5)}.cell.O{background:rgba(61,220,151,.22)}
+.cell.x{background:none}
+.cell.past{opacity:.4}
+.cell.today{box-shadow:0 0 0 2.5px #fff}
+.cell .sd{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:4px;background:#A78BFA}
+.cell .sd.q{background:none;border:1.5px solid #A78BFA}
+.cell .pd{position:absolute;bottom:2px;left:4px;font-size:9px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--m);margin-top:10px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:0}
+/* колокольчик и план */
+.grp{font-size:14px;font-weight:650;color:var(--m);margin:6px 2px 0}
+.nt{display:flex;gap:11px;padding:11px 13px;border-radius:18px}
+.nt .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:19px;background:rgba(255,255,255,.08);flex:none}
+.nt .tx{flex:1;min-width:0}
+.nt p{font-size:15.5px;line-height:1.3}
+.nt small{display:block;font-size:12.5px;color:var(--f);margin-top:2px}
+.nt .acts{display:flex;gap:7px;margin-top:8px}
+.nt .acts button{padding:7px 16px;border-radius:11px;font-weight:650;font-size:14.5px;background:rgba(255,255,255,.1)}
+.nt .acts button.y{background:#3A8BFF;color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto}
+.chips button{padding:8px 13px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:600;font-size:14px;white-space:nowrap;color:var(--m)}
+.chips button.on{background:#3A8BFF;color:#fff}
+.blk{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:17px}
+.blk .ic{font-size:21px;width:28px;text-align:center}
+.blk .tx{flex:1;min-width:0}.blk b{font-size:15.5px;font-weight:600;display:block}.blk small{font-size:13px;color:var(--m)}
+.blk.done{opacity:.5}.blk.done b{text-decoration:line-through}
+.blk .bs{display:flex;gap:6px}
+.blk .bs button{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.09);font-size:16px}
+.goal{display:flex;gap:11px;align-items:flex-start;padding:8px 0;text-align:left;width:100%;font-size:15.5px}
+.chk{width:24px;height:24px;border-radius:8px;border:2px solid rgba(255,255,255,.35);flex:none;display:grid;place-items:center;font-size:14px}
+.chk.on{background:var(--g);border-color:var(--g);color:#000}
+.ck.pr{align-items:center;gap:10px}
+.ck.pr img,.ck.pr .noph{width:54px;height:54px;border-radius:12px;object-fit:contain;background:#fff;flex:none}
+.ck.pr .noph{background:rgba(255,255,255,.07);display:grid;place-items:center;font-style:normal;font-size:22px}
+.ck.pr .tx{flex:1;min-width:0;line-height:1.3}
+.ck.pr .tx small{display:block;font-size:12.5px;color:var(--m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck.pr .tx small.pp{color:var(--t)}.ck.pr .tx small.pp b{color:var(--g)}
+.ck.pr .tx small.pw{color:var(--y);white-space:normal}
+.ck.pr.on .tx b{text-decoration:line-through;opacity:.55}
+/* лист снизу, тост, замок */
+.shade{position:fixed;left:0;right:0;top:0;bottom:calc(100% - var(--H,100%));background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;visibility:hidden;z-index:20;transition:opacity .35s,visibility 0s .35s}
+.shade.on{opacity:1;visibility:visible;transition:opacity .35s}
+.sheet{position:fixed;left:0;right:0;bottom:calc(100% - var(--H,100%));z-index:21;max-height:88dvh;overflow-y:auto;border-radius:28px 28px 0 0;padding:10px 16px calc(var(--sb) + 18px);background:rgba(26,26,34,.94);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);transform:translateY(105%);transition:transform .5s var(--ios);box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.sheet.on{transform:none}
+.sheet.drag{transition:none}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
+.sheet h3{font:700 19px Unbounded,sans-serif}
+.sheet .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+/* тост сверху, как «островок» iPhone */
+.toast{position:fixed;left:50%;top:calc(var(--st) + 8px);transform:translate(-50%,-150%) scale(.85);opacity:0;transition:transform .55s var(--spring),opacity .25s;padding:12px 18px;border-radius:22px;font-size:15px;z-index:30;pointer-events:none;max-width:90vw;text-align:center;background:rgba(16,16,22,.94);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+/* один «вход» главного экрана: кольца рисуются, полоса дня наполняется */
+.intro .arc{animation:draw 1.3s cubic-bezier(.22,1,.36,1) both}
+@keyframes draw{from{stroke-dasharray:0 999}}
+.intro .bar i{animation:grow 1.2s .25s cubic-bezier(.22,1,.36,1) both}
+@keyframes grow{from{width:0}}
+.pop{animation:pop .5s var(--spring)}
+@keyframes pop{0%{transform:scale(.6)}}
+.slide-l{animation:sl .45s var(--ios)}.slide-r{animation:sr .45s var(--ios)}
+@keyframes sl{from{transform:translateX(40px);opacity:0}}@keyframes sr{from{transform:translateX(-40px);opacity:0}}
+/* ШТАБ */
+.hero{background:linear-gradient(135deg,rgba(155,92,255,.22),rgba(59,231,255,.08))}
+.pj{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
+.pj:first-child{border-top:0}
+.pj .pi{font-size:22px;width:30px;text-align:center}
+.pj .tx{flex:1;min-width:0}.pj b{font-size:15.5px;font-weight:600;display:block}.pj small{font-size:13px;color:var(--m);display:block;line-height:1.3}
+.pj .st{font-size:12.5px;font-weight:650;padding:4px 9px;border-radius:9px;white-space:nowrap;color:var(--k);background:color-mix(in srgb,var(--k) 16%,transparent);border:1px solid color-mix(in srgb,var(--k) 40%,transparent)}
+/* новости «Мир и ИИ» */
+.news{border-radius:20px;overflow:hidden}
+.news .nh{display:block;width:100%;text-align:left;padding:13px 15px}
+.news .nh small{font-size:12.5px;color:var(--c);font-weight:600}
+.news .nh b{display:block;font-size:16.5px;line-height:1.3;margin-top:3px;font-weight:650}
+.news .nh p{font-size:14.5px;color:var(--m);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.news.open .nh p{-webkit-line-clamp:unset}
+.news .nb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ios)}
+.news.open .nb{grid-template-rows:1fr}
+.news .nb>div{overflow:hidden}
+.news .use{margin:0 15px 13px;padding:10px 12px;border-radius:14px;background:rgba(59,231,255,.09);border:1px solid rgba(59,231,255,.25);font-size:14.5px}
+.news a{display:inline-block;margin:0 15px 14px;color:var(--c);font-weight:600;font-size:14.5px;text-decoration:none}
+/* учёба: список как чаты Telegram */
+.tg{border-radius:20px;overflow:hidden;padding:2px 0}
+.tgc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:9px 13px}
+.tgc .av{width:52px;height:52px;border-radius:26px;display:grid;place-items:center;font-size:25px;flex:none;background:linear-gradient(160deg,#5AA9FF,#3A6BD9)}
+.tgc:nth-child(2) .av{background:linear-gradient(160deg,#FF8A6B,#E0485A)}.tgc:nth-child(3) .av{background:linear-gradient(160deg,#7BE08A,#2FA75A)}
+.tgc:nth-child(4) .av{background:linear-gradient(160deg,#C792FF,#7A4FE0)}.tgc:nth-child(5) .av{background:linear-gradient(160deg,#FFD36B,#E59A2F)}
+.tgc .tx{flex:1;min-width:0;border-bottom:1px solid rgba(255,255,255,.07);padding-bottom:9px}
+.tgc:last-child .tx{border-bottom:0}
+.tgc .t1,.tgc .t2{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tgc b{font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgc .t1 small{font-size:12.5px;color:var(--f);flex:none}
+.tgc .t2 span{font-size:14.5px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tgc em{min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:#3A8BFF;font:700 12.5px/22px Onest,sans-serif;font-style:normal;text-align:center;flex:none}
+.bub{align-self:flex-start;max-width:86%;padding:9px 13px 10px;border-radius:18px 18px 18px 6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.08);font-size:15.5px;line-height:1.38}
+.bub.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:linear-gradient(135deg,#3A8BFF,#6C5CFF);border:0}
+/* еда */
+.dish{font:700 24px/1.15 Unbounded,sans-serif;margin:4px 0 10px}
+.ingr{display:flex;flex-wrap:wrap;gap:6px}
+.ingr span{padding:6px 11px;border-radius:11px;background:rgba(255,176,32,.13);border:1px solid rgba(255,176,32,.3);font-size:14px}
+.hs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.hs::-webkit-scrollbar{display:none}
+.wk{flex:none;width:128px;border-radius:17px;padding:10px 11px}
+.wk small{font-size:12.5px;color:var(--f)}.wk b{display:block;font-size:14.5px;line-height:1.25;margin-top:3px;font-weight:600}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pc{border-radius:16px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);text-align:left}
+.pc img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:block}
+.pc div{padding:6px 8px 8px;font-size:12.5px;line-height:1.25}
+.pc b{display:block;font:700 13.5px "JetBrains Mono",monospace;color:var(--y);margin-top:2px}
+.ck{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;padding:8px 0;font-size:15px;border-top:1px solid rgba(255,255,255,.07)}
+.ck:first-of-type{border-top:0}
+.ck.on span:last-child{opacity:.45;text-decoration:line-through}
+/* зал и лицо */
+.streak{display:flex;align-items:center;gap:14px}
+.streak .fl{font:700 44px/1 "JetBrains Mono",monospace;background:linear-gradient(135deg,#FFB020,#FF5A64);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lock{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;z-index:40;background:#000}
+.lock.on{display:flex}
+.lock .card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+.stamp{font-size:12px;color:var(--f);text-align:center;margin-top:4px}
+/* свои обучалки, кто что ест, свои сценарии, уведомления (09.12) */
+.newb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:20px;border:1.5px dashed rgba(199,125,255,.45);background:rgba(199,125,255,.07)}
+.newb .pl{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;font-size:26px;background:linear-gradient(160deg,#C792FF,#7A4FE0);flex:none}
+.newb b{display:block;font-size:16px}.newb small{display:block;font-size:13px;color:var(--m)}
+.icp{display:flex;flex-wrap:wrap;gap:6px}
+.icp button{width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.07);font-size:21px}
+.icp button.on{background:rgba(155,92,255,.35);box-shadow:0 0 0 2px #9B5CFF}
+.bub.goal{align-self:stretch;max-width:none;border-radius:16px;background:rgba(199,125,255,.1);border-color:rgba(199,125,255,.3);font-size:14.5px}
+.bub.pend{opacity:.6}
+.nav .back.txt{font-size:22px;font-weight:600}
+.lkr{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}
+.lkr:first-child{border-top:0}
+.lkr>span{flex:1;font-size:15px;min-width:0}
+.lk{padding:7px 0;width:70px;border-radius:11px;background:rgba(255,255,255,.07);font-size:13.5px;font-weight:650;color:var(--f);transition:transform .4s var(--spring),background-color .2s}
+.lk:active{transform:scale(.9);transition-duration:.1s}
+.lk.y{background:rgba(61,220,151,.2);color:#7CF2BE}.lk.n{background:rgba(255,77,94,.2);color:#FF8F99}
+.rowbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.rowbtn .ic{font-size:26px}.rowbtn b{display:block;font-size:16px}.rowbtn small{display:block;font-size:13px;color:var(--m)}
+.rowbtn i{margin-left:auto;font-style:normal;color:var(--f);font-size:20px}
+.sc.edit{animation:wig .35s ease-in-out infinite alternate}
+@keyframes wig{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}
+.steps{display:flex;flex-direction:column;gap:6px}
+.stp{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:13px;background:rgba(255,255,255,.07);font-size:14.5px}
+.stp em{font:700 12px "JetBrains Mono",monospace;font-style:normal;color:var(--f);width:16px}
+.stp span{flex:1}.stp button{width:30px;height:30px;border-radius:9px;background:rgba(255,77,94,.18);color:#FF8F99}
+.stepg .gl{font-size:13px;color:var(--m);margin:9px 0 5px}
+.stepg .gb{display:flex;flex-wrap:wrap;gap:6px}
+.stepg .gb button{padding:8px 11px;border-radius:11px;background:rgba(255,255,255,.08);font-size:14px;font-weight:600}
+.pushc{background:linear-gradient(135deg,rgba(58,139,255,.2),rgba(155,92,255,.1));border-color:rgba(58,139,255,.4)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
+ <symbol id="i-send" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M6 11l6-6 6 6"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g></symbol>
+</svg>
+
+<main id="stage"></main>
+<div id="dock"><div class="hint" id="hint"></div>
+ <form class="cmd" id="cmdf"><button type="button" class="ctx" id="ctx"></button>
+  <input id="cmd" enterkeyhint="send" autocomplete="off" autocorrect="on">
+  <span class="slot"><button type="button" class="mic" id="mic" aria-label="Сказать голосом"><svg><use href="#i-mic"/></svg><span class="eq"><i></i><i></i><i></i><i></i></span></button>
+  <button class="go" aria-label="Отправить"><svg><use href="#i-send"/></svg></button></span></form></div>
+
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<div class="lock" id="lock"><div class="card glass">
+ <b style="font-size:18px">🔒 Ключ приложения</b>
+ <p class="muted small">Открой ссылку с ключом — он запомнится сам. Или вставь ссылку целиком сюда.</p>
+ <input class="inp" id="keyin" placeholder="ссылка или ключ" autocomplete="off" autocapitalize="off" spellcheck="false">
+ <button class="btn pri" id="keyok">Открыть</button>
+</div></div>
+
+<script>
+"use strict";
+const LS = "den-k", BLOB = "den2-blob", OUT = "den2-out", SENT = "den2-sent", OVK = "den2-ov", SEEN = "den2-seen", DONE = "den2-dec";
+const IN_NEW = /\/new\/(index\.html)?$/.test(location.pathname);
+const DATA_URL = IN_NEW ? "../data.enc" : "data.enc";
+const APPV = "53f8b187135e";
+const $ = s => document.querySelector(s);
+const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => (Math.round(Number(n) || 0)).toLocaleString("ru-RU").replace(/\s/g, " ");
+const WD = ["вс","пн","вт","ср","чт","пт","сб"], MON = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const MONN = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+let D = null, K = null, busy = false, followUntil = 0, monthOff = 0, bellTab = "all", stack = [], introDone = false;
+const cur = () => stack[stack.length - 1];
+const view = () => cur()?.v || "main";
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+/* ─────────── ключ и шифр (как в живом «Дне») ─────────── */
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0));
+const b64 = s => Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0));
+const tob64 = u => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+function takeKey() {
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+  if (m) { localStorage.setItem(LS, m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  return localStorage.getItem(LS);
+}
+async function decrypt(blob) {
+  const raw = b64(blob);
+  const key = await crypto.subtle.importKey("raw", b64u(K), {name: "AES-CBC"}, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({name: "AES-CBC", iv: raw.slice(0, 16)}, key, raw.slice(16));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function seal(obj) {
+  const k = b64u(K), iv = crypto.getRandomValues(new Uint8Array(16));
+  const ek = await crypto.subtle.importKey("raw", k, {name: "AES-CBC"}, false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-CBC", iv}, ek, new TextEncoder().encode(JSON.stringify(obj))));
+  const mk = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", cat(new TextEncoder().encode("den-mac"), k)),
+    {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  const body = cat(iv, ct);
+  return tob64(cat(body, new Uint8Array(await crypto.subtle.sign("HMAC", mk, body))));
+}
+
+/* ─────────── загрузка ─────────── */
+function needUpdate(v) {
+  if (!v || APPV.startsWith("__") || v === APPV || sessionStorage.getItem("den2-upd") === v) return false;
+  sessionStorage.setItem("den2-upd", v); location.reload(); return true;
+}
+async function load(manual) {
+  if (busy || !K) return;
+  busy = true;
+  try {
+    const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error("http " + r.status);
+    const blob = (await r.text()).trim(), data = await decrypt(blob);
+    localStorage.setItem(BLOB, blob);
+    if (needUpdate(IN_NEW ? data.appv2 : data.appv)) return;
+    D = data; if (!navBusy) render(); checkPush();
+    if (manual) toast("Обновлено ✨");
+  } catch (e) {
+    if (e.name === "OperationError") lockScreen("Ключ не подходит — открой ссылку с ключом заново");
+    else if (manual) toast(navigator.onLine ? "Не получилось обновить" : "Нет интернета — показываю сохранённое");
+  } finally { busy = false; }
+}
+async function boot() {
+  K = takeKey();
+  if (!K) return lockScreen();
+  const blob = localStorage.getItem(BLOB);
+  if (blob) { try { D = await decrypt(blob); } catch (e) { /* ждём свежие */ } }
+  const q = new URLSearchParams(location.search), t0 = q.get("tab") || location.hash.slice(1), t = TABS[t0] || t0;
+  stack = [layer("main")]; history.replaceState({n: 1}, "", location.pathname);
+  if (V[t] && t !== "main") push(t, q.get("arg"), false);
+  render(); load(); flush(); padPrep();
+}
+
+// старые имена вкладок (пуши бота, ссылки старого «Дня») → разделы нового
+const TABS = {today: "day", week: "sched", feed: "shtab", lenta: "shtab", eda: "food"};
+// 11.12: снимаем экраны без history.back() — несколько back() подряд + pushState путали историю (пуш при открытом приложении)
+function goTab(t) { t = TABS[t] || t; if (!V[t]) return; navBusy = false; while (stack.length > 1) pop(false, 0, true); if (t !== "main") push(t, null, false); }
+
+/* ─────────── нажатия → Mac (шифр → ntfy → бот дня) ─────────── */
+async function send(m) {
+  if (!D) return;
+  const q = store(OUT, []), id = crypto.getRandomValues(new Uint32Array(2)).join("-");
+  q.push({b: await seal({...m, id, day: D.today.date, ts: new Date().toISOString()}), id, first: Date.now()});
+  put(OUT, q.slice(-50));
+  followUntil = Date.now() + 6 * 60e3;
+  flush();
+}
+async function receiptSend(file) {   // фото чека (10.12): шифр → ntfy (большое — вложением) → Mac → Claude читает чек
+  if (!file || !D?.inbox) return;
+  toast("Готовлю фото…");
+  try {
+    const url = URL.createObjectURL(file), img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+    cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+    const body = await seal({a: "spend_photo", img: cv.toDataURL("image/jpeg", .82).split(",")[1], text: ($("#spin")?.value || "").trim(),
+      id: crypto.getRandomValues(new Uint32Array(2)).join("-"), day: D.today.date, ts: new Date().toISOString()});
+    const r = await fetch("https://ntfy.sh/" + D.inbox, {method: "POST", body});
+    if (!r.ok) throw new Error("ntfy " + r.status);
+    closeSheet(); haptic(); toast("Чек ушёл ✓ Разберу и пришлю пуш");
+  } catch (e) { toast("Фото не ушло — проверь интернет и попробуй ещё"); }
+}
+document.addEventListener("change", e => { if (e.target.id === "rcpt") receiptSend(e.target.files[0]); });
+const post = async b => { const r = await fetch("https://ntfy.sh/" + D.inbox, {method: "POST", body: b}); if (!r.ok) throw new Error("ntfy " + r.status); };
+let flushing = false;
+async function flush() {
+  if (!D?.inbox || flushing) return;
+  flushing = true;
+  try {
+    let q = store(OUT, []);
+    while (q.length) {
+      const x = typeof q[0] === "string" ? {b: q[0]} : q[0];
+      try { await post(x.b); } catch (e) { return; }
+      q = store(OUT, []); q.shift(); put(OUT, q);
+      if (x.id) { const s = store(SENT, []); s.push({...x, t: Date.now()}); put(SENT, s.slice(-100)); }
+    }
+    // 11.12: ntfy хранит отметку 12 часов. Mac был выключен дольше — отправляем ещё раз, пока Mac не подтвердит (до 7 дней).
+    // Mac пропускает повторы по номеру, так что лишний раз — не страшно.
+    const got = new Set(D.got || []), now = Date.now(), s = store(SENT, []).filter(x => !got.has(x.id) && now - x.first < 7 * 864e5);
+    put(SENT, s);
+    for (const x of s) if (now - x.t > 10 * 36e5) { try { await post(x.b); x.t = now; put(SENT, s); } catch (e) { return; } }
+  } finally { flushing = false; }
+}
+// отметки сразу видны на экране, пока Mac не прислал свежий день (не дольше 15 минут)
+function ov() {
+  const o = store(OVK, {}), built = Date.parse(D?.built || 0) || 0;
+  for (const [k, v] of Object.entries(o)) if (v.day !== D?.today?.date || built - v.ts > 15 * 60e3 || Date.now() - v.ts > 24 * 36e5) delete o[k];   // 11.12: без Mac отметка держится до конца дня
+  return o;
+}
+function mark(m, key, val, msg) {
+  const o = ov(); o[key] = {v: val, ts: Date.now(), day: D.today.date}; put(OVK, o);
+  send(m); toast(msg); render();
+}
+
+/* ─────────── время ─────────── */
+const T = iso => new Date(iso).getTime();
+const hm = iso => iso ? iso.slice(11, 16) : "";
+function dur(m) { m = Math.max(0, Math.round(m)); const a = Math.floor(m / 60), b = m % 60; return a ? `${a}\u00a0ч${b ? "\u00a0" + String(b).padStart(2, "0") + "\u00a0мин" : ""}` : `${b}\u00a0мин`; }   // 11.12: не рвать «1 ч 59 мин» на строки
+const dd = iso => new Date(iso + "T12:00:00");
+const dmy = iso => { const d = dd(iso); return `${WD[d.getDay()]} ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const dlong = iso => { const d = dd(iso); return `${WD[d.getDay()][0].toUpperCase() + WD[d.getDay()][1]}, ${d.getDate()} ${MON[d.getMonth()]}`; };
+const daysTo = iso => Math.round((dd(iso) - dd(D.today.date)) / 864e5);
+
+/* ─────────── данные для экранов ─────────── */
+function blocks() {
+  const o = ov();
+  return (D.today.blocks || []).map(b => ({...b, st: o["b:" + b.id] ? (o["b:" + b.id].v === "undo" ? null : o["b:" + b.id].v) : b.st}));
+}
+function goals() { const o = ov(); return (D.today.goals || []).map((g, i) => ({...g, done: o["g:" + i] ? o["g:" + i].v : g.done})); }
+function decisions() {
+  const done = store(DONE, {}), out = [], today = D.today.date;
+  for (const s of D.streams || []) {
+    if (s.ok || !s.dates.some(x => x >= today)) continue;
+    const id = sKey(s);
+    if (done[id]) continue;
+    out.push({id, icon: "🎮", text: `Стрим ${s.when}, ${s.time}. Ставим?`, src: "Стримы", kind: "yn"});
+  }
+  for (const q of Array.isArray(D.questions) ? D.questions : []) {   // живой список (10.12): один на главный экран и ШТАБ
+    const id = "x:" + q.id;
+    if (done[id]) continue;
+    out.push({id, icon: "❓", text: q.q, src: q.topic || "ШТАБ", kind: "ans", q});
+  }
+  return out;
+}
+function decHtml(d) {
+  const acts = d.kind === "yn"
+    ? `<button class="y" data-dec="${h(d.id)}" data-v="да">Да</button><button data-dec="${h(d.id)}" data-v="нет">Нет</button>`
+    : `<button class="y" data-ans="${h(d.id)}">Ответить</button><button data-qok="${h(d.id)}">✓ Сделано</button>`;
+  return `<div class="nt glass"><span class="ic">${d.icon}</span><div class="tx"><p>${h(d.text)}</p><small>${h(d.src)}</small><div class="acts">${acts}</div></div></div>`;
+}
+function decList(dec) {   // стримы — первые 3 и кнопка, дальше вопросы
+  const ds = dec.filter(d => d.kind === "yn"), dq = dec.filter(d => d.kind === "ans");
+  return ds.slice(0, 3).map(decHtml).join("") + (ds.length > 3 ? `<button class="btn" data-go="streams">Все стримы, которые ждут «да»: ${ds.length}</button>` : "") + dq.map(decHtml).join("");
+}
+function notes() {   // история уведомлений: пуши с Mac + сообщения Claude
+  const seen = new Set(), out = [];
+  for (const m of D.msgs || []) { out.push({at: m.at, title: m.title || "💬 Claude", body: m.text, kind: "claude"}); seen.add(m.text); }
+  for (const p of D.plog || []) {
+    if (seen.has(p.body)) continue;
+    const k = /Claude/.test(p.title) ? "claude" : ["home", "shift", "income"].includes(p.tag) ? "done" : "rem";
+    out.push({at: p.at, title: p.title, body: p.body, kind: k});
+  }
+  return out.sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+}
+function seenAt() { const a = localStorage.getItem(SEEN) || "", b = new Date(Date.now() - 864e5 + 2 * 36e5).toISOString().slice(0, 16); return a > b ? a : b; }
+function unread() { const s = seenAt(); return notes().filter(n => (n.at || "") > s).length; }
+function decLine(dec) {
+  const st = dec.filter(d => d.kind === "yn").length, q = dec.filter(d => d.kind === "ans").length;
+  return [st ? `${st} ${st === 1 ? "стрим ждёт" : st < 5 ? "стрима ждут" : "стримов ждут"} «да»` : "", q ? `${q} ${q === 1 ? "вопрос" : q < 5 ? "вопроса" : "вопросов"} Claude` : ""].filter(Boolean).join(" · ");
+}
+const sKey = s => "s:" + s.dates.join(",") + s.time;
+function sAns(s) { if (s.ok) return "да"; const a = store(DONE, {})[sKey(s)]; return a && a.v ? a.v : null; }
+function nextStream() {
+  const today = D.today.date;
+  return (D.streams || []).filter(s => sAns(s) !== "нет" && s.dates.some(x => x >= today)).sort((a, b) => a.dates[0].localeCompare(b.dates[0]))[0];
+}
+function calData() {
+  const pend = store("den2-sh", {}), cal = (D.cal || []).map(c => ({...c}));
+  let ch = false;
+  for (const c of cal) {
+    const p = pend[c.d];
+    if (!p) continue;
+    if (Date.now() - p.ts > 20 * 60e3 || (p.k === "auto" ? !c.own : c.k === p.k && c.own)) { delete pend[c.d]; ch = true; continue; }
+    if (p.k !== "auto") { const sp = ["2026-12-31", "2027-01-01"].includes(c.d); c.pay = p.k === "off" ? 0 : p.k === "full" ? (sp ? 500 : 355) : 177; c.k = p.k; }
+    c.wait = true;
+  }
+  if (ch) put("den2-sh", pend);
+  return cal;
+}
+
+/* ─────────── главный ─────────── */
+function ring(r, col, frac) {
+  const L = 2 * Math.PI * r, f = Math.max(0.02, Math.min(1, frac));
+  return `<circle cx="62" cy="62" r="${r}" stroke="${col}" stroke-opacity=".17"/><circle class="arc" cx="62" cy="62" r="${r}" stroke="${col}" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}"/>`;
+}
+function main() {
+  const t = D.today, w = t.work || {}, bl = blocks(), cnt = bl.filter(b => b.kind !== "sleep"), done = cnt.filter(b => b.st === "done").length;
+  const gs = goals(), gd = gs.filter(g => g.done).length, xp = done * 10 + gd * 20;
+  const work = bl.find(b => b.kind === "work");
+  let sub = `${w.icon || ""} ${w.label || ""}${w.hours ? " " + w.hours : ""}`;
+  if (work && T(work.start) > Date.now()) sub += ` · через ${dur((T(work.start) - Date.now()) / 60e3)}`;
+  const since = "2026-12-01", frac = to => Math.max(0, (dd(t.date) - dd(since)) / (dd(to) - dd(since)));
+  const R = [["#3BE7FF", "Курсы → работа", "2027-03-01"], ["#9B5CFF", "Mac mini", "2027-02-20"], ["#FF5A8C", "Переезд", "2027-06-01"]];
+  const dec = decisions(), un = unread();
+  const M = D.feeds?.money || {}, can = t.money?.spend ?? M.life;
+  const tvG = D.home?.tv?.["гостиная"], tvS = D.home?.tv?.["спальня"];
+  const shtab = dec.filter(d => d.kind === "ans").length;
+  const news = (D.feeds?.news || []).filter(n => daysTo(n.d) >= -1).length;
+  const dinner = D.feeds?.food?.week?.[0]?.dinner, lu = learnUnread(), fc = faceDay(), B = D.feeds?.body || {};
+  const ns = nextStream(), nsPend = (D.streams || []).filter(s => !s.ok && !sAns(s) && s.dates.some(x => x >= t.date)).length;
+  const tile = (v, k, ic, name, st, badge, cls) => `<button class="tile glass" style="--k:${k}" data-go="${v}"><span class="ib">${ic}</span>${badge ? `<em class="${cls || ""}">${badge}</em>` : ""}<b>${name}</b><small>${h(st)}</small></button>`;
+  const intro = !introDone; introDone = true;
+  return `<div class="hd"><div><b>${h(dlong(t.date))}</b><small>${h(sub)}</small></div>
+    <button class="bell glass" data-go="bell" aria-label="Уведомления"><svg><use href="#i-bell"/></svg>${un ? `<em>${un}</em>` : ""}</button></div>
+  <div class="rings glass${intro ? " intro" : ""}"><svg width="118" height="118" viewBox="0 0 124 124"><g fill="none" stroke-width="9" stroke-linecap="round" transform="rotate(-90 62 62)">
+    ${R.map(([c, , to], i) => ring(56 - i * 12, c, frac(to))).join("")}${ring(20, "#3DDC97", cnt.length ? done / cnt.length : 0)}</g></svg>
+   <div class="rl">${R.map(([c, n, to]) => `<div><i style="background:${c}"></i><span>${n}</span><b>${daysTo(to)} дн</b></div>`).join("")}
+    <div><i style="background:#3DDC97"></i><span>Сегодня</span><b>${done}/${cnt.length}</b></div></div></div>
+  <button class="xp glass${intro ? " intro" : ""}" data-go="day">⚡ День <b>${done}/${cnt.length}</b><span class="bar"><i style="width:${cnt.length ? Math.round(done / cnt.length * 100) : 0}%"></i></span><b>+${xp} xp</b></button>
+  ${dec.length ? `<button class="alert" data-go="bell" data-tab="dec"><span class="n">${dec.length}</span><span><b>Ждут твоего решения</b><small>${h(decLine(dec))}</small></span></button>` : ""}
+  <div class="tiles">
+   ${tile("money", "#3DDC97", "💰", "Деньги", can != null ? `${can} на сегодня` : "линия денег")}
+   ${tile("sched", "#FF5A64", "📅", "График", w.hours ? `сегодня ${w.hours.replace(/:00/g, "")}` : `сегодня ${(w.label || "").toLowerCase()}`)}
+   ${tile("home", "#3BE7FF", "🏠", "Дом", tvG ? "гостиная вкл" : tvS ? "спальня вкл" : "ТВ выключены")}
+   ${tile("food", "#FFB020", "🍳", "Еда", dinner ? dinner.toLowerCase() : "меню недели")}
+   ${tile("shtab", "#8E9BB5", "🏢", "ШТАБ", shtab ? `${shtab} ждут тебя` : "всё идёт", shtab)}
+   ${tile("news", "#1FB6D9", "📰", "Новости", "мир и ИИ", news, "c")}
+   ${tile("learn", "#C77DFF", "🎓", "Учёба", lu ? `${lu} новых` : "курс QA, английский", lu, "c")}
+   ${tile("streams", "#9B5CFF", "🎮", "Стримы", ns ? `${ns.when.split(" ")[0]} ${ns.time.slice(0, 5)}${ns.ok ? "" : "?"}` : "нет в графике", nsPend)}
+   ${tile("gym", "#FF8A3D", "💪", "Зал и лицо", (B.am || []).length ? `утро ${fc.am.length}/${B.am.length}` : "уход и зал")}
+  </div>`;
+}
+
+/* ─────────── план дня ─────────── */
+function dayView() {
+  const t = D.today, bl = blocks(), gs = goals(), o = ov();
+  const woke = o.wake ? o.wake.v : t.woke;
+  return `${nav("📋 План дня")}
+  ${!woke ? `<button class="btn pri" data-wake>☀️ Я проснулся — построить день</button>` : `<div class="small muted">Подъём в ${h(woke)}</div>`}
+  ${gs.length ? `<div class="card glass"><div class="ct">🎯 Главное сегодня</div>${gs.map((g, i) => `<button class="goal" data-goal="${i}"><span class="chk ${g.done ? "on" : ""}">${g.done ? "✓" : ""}</span><span>${h(g.text)}</span></button>`).join("")}</div>` : ""}
+  ${bl.map(b => `<div class="blk glass ${b.st ? "done" : ""}"><span class="ic">${b.icon}</span><span class="tx"><b>${h(b.name)}</b><small>${hm(b.start)}${b.span ? "–" + hm(b.end) : ""}${b.st === "skip" ? " · пропущено" : ""}</small></span>
+    <span class="bs">${b.st ? `<button data-b="${h(b.id)}" data-act="undo" aria-label="Вернуть">↩</button>` : `<button data-b="${h(b.id)}" data-act="done" aria-label="Готово">✓</button><button data-b="${h(b.id)}" data-act="skip" aria-label="Пропустить">⏭</button>`}</span></div>`).join("")}
+  <div class="card glass"><div class="ct">Режим дня</div><div class="seg">${[["full", "🟢 Обычный"], ["light", "🟡 Лёгкий"], ["min", "🔴 Минимум"]].map(([k, n]) => `<button class="${(o.mode ? o.mode.v : t.mode) === k ? "on" : ""}" data-mode="${k}">${n}</button>`).join("")}</div></div>`;
+}
+
+/* ─────────── деньги ─────────── */
+let tyan = null;
+function tyanem(sum) {
+  const M = D.feeds?.money || {}, can = D.today.money?.spend ?? M.life ?? 0, low = M.low ?? M.hand ?? 0, ni = M.next_in;
+  if (sum <= can) return {c: 2, t: "✅ Тянем", s: `Укладываешься в сегодняшние ${can}.`};
+  if (sum <= low) return {c: 1, t: "🟡 Можно, но из запаса", s: `Сегодняшних ${can} не хватит — остальное из денег на руках. ${ni ? `До ${dmy(ni.date)} хватит, но` : "Но"} в отложенное на покупки уйдёт на ${num(sum - can)} меньше.`};
+  return {c: 0, t: "❌ Сегодня не тянем", s: `До ${ni ? dmy(ni.date) : "следующих денег"} на руках остаётся максимум ${num(low)}.` + (ni ? ` С ${dmy(ni.date)}, когда придёт «${ni.what.split(",")[0]}», можно — но это минус ${num(sum)} из отложенного на покупки.` : "")};
+}
+function money() {
+  const M = D.feeds?.money || {}, can = D.today.money?.spend ?? M.life, sp = D.feeds?.spend || {}, ni = M.next_in;
+  const v = tyan ? tyanem(tyan) : null;
+  return `${nav("💰 Деньги")}
+  <div class="card glass"><div class="small muted">Можно сегодня</div><div class="big">${can ?? "—"}</div>
+   <div class="small muted" style="margin-top:6px">${M.hand != null ? `На руках ${num(M.hand)}` : ""}${ni ? ` · ${dmy(ni.date)} придёт ${num(ni.sum)}` : ""}${sp.today ? ` · потрачено сегодня ${num(sp.today)}` : ""}</div></div>
+  <div class="card glass"><div class="ct">🤔 Тянем?</div>
+   <form class="row" id="tyf"><input class="inp" id="tyin" inputmode="decimal" placeholder="Сумма" value="${tyan || ""}" style="flex:2"><button class="btn pri">Проверить</button></form>
+   ${v ? `<div class="verdict v${v.c}"><b>${v.t}</b>${h(v.s)}</div>` : ""}</div>
+  ${lineCard(M)}
+  <div class="row"><button class="btn" data-sheet="income">＋ Пришли деньги</button><button class="btn" data-sheet="spend">− Трата</button></div>
+  ${(M.upcoming || []).length ? `<div class="card glass"><div class="ct">Ближайшие платежи</div>${M.upcoming.slice(0, 5).map(u => `<div class="li"><span>${dmy(u.date)} · ${h(u.name)}</span><span class="minus">−${num(u.sum)}</span></div>`).join("")}</div>` : ""}
+  ${(M.buys || []).length ? `<div class="card glass"><div class="ct">Покупки</div>${M.buys.slice(0, 4).map(u => `<div class="li"><span>${dmy(u.date)} · ${h(u.name)}</span><span>${num(u.sum)}</span></div>`).join("")}
+   ${M.end ? `<div class="small muted" style="margin-top:6px">К ${dmy(M.end.date)} останется ${num(M.end.total)}</div>` : ""}</div>` : ""}
+  ${sp.month ? `<div class="card glass"><div class="ct">Траты за месяц: ${num(sp.month)}</div>${(sp.last || []).slice(0, 5).map(x => `<button class="li" style="width:100%;text-align:left" data-sfix="${x.id}"><span>${h(x.cat)}${x.what ? ` <span class="muted">· ${h(x.what)}</span>` : ""}</span><span>${num(x.sum)} ✏️</span></button>`).join("")}<div class="small faint" style="margin-top:6px">Нажми на трату — исправить или удалить</div></div>` : ""}`;
+}
+
+/* ─────────── линия денег (10.12): карточка в «Деньгах» → весь путь денег по дням ─────────── */
+function lineLow(L) { return L.reduce((a, r) => (a && a.hand <= r.hand ? a : r), null); }
+function lineCard(M) {
+  const L = M.line || [];
+  if (!L.length) return "";
+  const low = lineLow(L), nx = L.filter(r => r.date > D.today.date).slice(0, 2);
+  return `<button class="card glass" data-go="mline" style="display:block;width:100%;text-align:left">
+   <div class="ct" style="display:flex;justify-content:space-between"><span>📈 Линия денег</span><span class="faint">›</span></div>
+   <div class="small muted">До ${dmy(M.end?.date || L[L.length - 1].date)} · в конце будет <b style="color:#fff">${num(M.end?.total ?? L[L.length - 1].hand)}</b></div>
+   ${low ? `<div class="small muted" style="margin-top:3px">Меньше всего на руках: ${num(low.hand)} — ${dmy(low.date)}</div>` : ""}
+   ${nx.map(r => `<div class="li" style="font-size:14px"><span>${dmy(r.date)} · ${h(r.items.map(i => i.name).slice(0, 2).join(", "))}${r.items.length > 2 ? "…" : ""}</span><span class="${r.items.reduce((a, i) => a + i.sum, 0) >= 0 ? "plus" : "minus"}">${fmtSum(r.items.reduce((a, i) => a + i.sum, 0))}</span></div>`).join("")}
+  </button>`;
+}
+const fmtSum = v => (v > 0 ? "+" : v < 0 ? "−" : "") + num(Math.abs(v));
+function mline() {
+  const M = D.feeds?.money || {}, L = M.line || [];
+  if (!L.length) return `${nav("📈 Линия денег")}<div class="card glass muted">Линия ещё не пришла с Mac — обнови через минуту.</div>`;
+  const low = lineLow(L), byM = {};
+  for (const r of L) (byM[r.date.slice(0, 7)] ||= []).push(r);
+  return `${nav("📈 Линия денег")}
+  <div class="card glass"><div class="small muted">Сейчас на руках</div><div class="big">${num(M.hand ?? L[0].hand)}</div>
+   <div class="small muted" style="margin-top:6px">В конце, ${dmy(M.end?.date || L[L.length - 1].date)}: ${num(M.end?.total ?? L[L.length - 1].hand)}${M.save_plan ? ` · отложим ${num(M.save_plan)}` : ""}</div>
+   ${low ? `<div class="small muted">Меньше всего: ${num(low.hand)} — ${dmy(low.date)}</div>` : ""}</div>
+  ${Object.entries(byM).map(([ym, rs]) => `<div class="grp">${MONN[+ym.slice(5) - 1]} ${ym.slice(0, 4)}</div><div class="card glass" style="padding:6px 15px">${rs.map(r => `
+   <div class="lnd${r.date === D.today.date ? " now" : ""}"><div class="lnh"><b>${dmy(r.date)}</b><span class="faint">на руках ${num(r.hand)}</span></div>
+   ${r.items.map(i => `<div class="lni"><span>${h(i.name)}</span><span class="${i.sum >= 0 ? "plus" : "minus"}">${fmtSum(i.sum)}</span></div>`).join("")}</div>`).join("")}</div>`).join("")}
+  <div class="small faint" style="text-align:center">Траты из бота «Траты» и «Пришли деньги» сдвигают линию сами.</div>`;
+}
+
+/* ─────────── график ─────────── */
+function sched() {
+  const cal = calData(), today = D.today.date;
+  if (!cal.length) return `${nav("📅 График")}<div class="card glass muted">График ещё не пришёл с Mac — обнови через минуту.</div>`;
+  const months = [...new Set(cal.map(c => c.d.slice(0, 7)))];
+  monthOff = Math.min(Math.max(0, monthOff), months.length - 1);
+  const ym = months[monthOff], days = cal.filter(c => c.d.startsWith(ym)), first = dd(days[0].d), lead = (first.getDay() + 6) % 7;
+  const nF = days.filter(c => c.k === "full").length, nH = days.filter(c => c.k === "half").length, pay = days.reduce((s, c) => s + (c.pay || 0), 0);
+  const lab = {full: "смена", half: "½", off: "вых"}, cls = {full: "F", half: "H", off: "O"};
+  const tc = cal.find(c => c.d === today);
+  return `${nav("📅 График")}
+  <div class="card glass"><div class="mhd"><b>${MONN[first.getMonth()]}</b><button data-mon="-1" ${monthOff ? "" : "disabled"} aria-label="Раньше">‹</button><button data-mon="1" ${monthOff < months.length - 1 ? "" : "disabled"} aria-label="Дальше">›</button></div>
+   <div class="mch">${months.map((m, i) => `<button class="${i === monthOff ? "on" : ""}" data-mj="${i}">${MONN[+m.slice(5) - 1].slice(0, 3)}${m.slice(0, 4) !== today.slice(0, 4) ? " " + m.slice(2, 4) : ""}</button>`).join("")}</div>
+   <div class="wdh">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x => `<span>${x}</span>`).join("")}</div>
+   <div class="calg">${"<span class='cell x'></span>".repeat(lead)}${days.map(c => {
+     const d = +c.d.slice(8), ev = (c.ev.match(/^\p{Extended_Pictographic}/u) || [""])[0], st = c.st || [];
+     return `<button class="cell ${cls[c.k]}${c.d < today ? " past" : ""}${c.d === today ? " today" : ""}" data-day="${c.d}">${d}<small>${ev || lab[c.k]}</small>${st.length ? `<i class="sd ${st.every(s => s.ok) ? "" : "q"}"></i>` : ""}${c.wait ? `<span class="pd">⏳</span>` : ""}</button>`; }).join("")}</div>
+   <div class="legend"><span><i style="background:rgba(255,77,94,.7)"></i>смена</span><span><i style="background:rgba(255,176,32,.8)"></i>полсмены</span><span><i style="background:rgba(61,220,151,.5)"></i>выходной</span><span><i style="background:#A78BFA"></i>стрим</span></div></div>
+  <div class="card glass"><div class="small muted">${MONN[first.getMonth()]}: ${nF} полных, ${nH} половин</div><div class="big" style="font-size:30px;margin-top:3px">≈ ${num(pay)} лей</div>
+   <div class="small faint" style="margin-top:4px">По ставкам: смена 355, полсмены 177, 31.12 и 1.01 — 500. Нажми на день — поменяешь сам.</div>
+   ${ym > today.slice(0, 7) && !days.some(c => c.own) ? `<div class="small faint" style="margin-top:4px">⚠️ Этот месяц пока примерный — по обычной неделе. Дашь график — внесу точные смены.</div>` : ""}</div>
+  ${tc ? `<div class="card glass"><div class="ct">Сегодня: ${{full: "смена", half: "полсмены", off: "выходной"}[tc.k]}${tc.h ? " " + tc.h : ""}</div>${tc.ev ? `<div class="small muted">${h(tc.ev)}</div>` : ""}</div>` : ""}`;
+}
+function daySheet(iso) {
+  const c = calData().find(x => x.d === iso); if (!c) return;
+  const cur = c.k, opt = (k, ic, n, sub) => `<button class="btn ${cur === k ? "on" : ""}" data-shift="${k}" data-d="${iso}">${ic} ${n}<br><span class="small" style="font-weight:500;opacity:.75">${sub}</span></button>`;
+  openSheet(`<h3>${h(dlong(iso))}</h3>${c.ev ? `<div class="small muted" style="margin-top:4px">${h(c.ev)}</div>` : ""}
+   ${(c.st || []).map(s => `<div class="small muted">🎮 стрим ${h(s.t)}${s.ok ? "" : " · ждёт «да»"}</div>`).join("")}
+   <div class="opts">${opt("full", "🔴", "Полная", "11:00–22:00")}${opt("half", "🟡", "Полсмены", "16:00–22:00")}${opt("off", "🟢", "Выходной", "весь день свободен")}
+   ${c.own ? `<button class="btn" data-shift="auto" data-d="${iso}">↩ Как обычно<br><span class="small" style="font-weight:500;opacity:.75">по неделе</span></button>` : `<button class="btn" data-close>Оставить<br><span class="small" style="font-weight:500;opacity:.75">${h(c.h || "без смены")}</span></button>`}</div>
+   <p class="small faint" style="margin-top:10px">Сохранится в график бота дня: план, напоминания и деньги за месяц пересчитаются сами.</p>`);
+}
+
+/* ─────────── дом ─────────── */
+let remote = "g", scEdit = false, scDraft = null;
+// свои сценарии (этап 3, 09.12): шаги — только кнопки «Дома» и паузы; Mac проверяет каждый шаг по своему списку
+const STEPS = [["📺 Гостиная", "g"], ["📺 Спальня", "s"]].map(([g, k]) => [g, [[`tv.${k}.on`, "Вкл"], [`tv.${k}.off`, "Выкл"], [`tv.${k}.up`, "Громче"], [`tv.${k}.down`, "Тише"], [`tv.${k}.mute`, "Без звука"], [`tv.${k}.unmute`, "Звук"], [`tv.${k}.youtube`, "YouTube"], [`tv.${k}.liked`, "Мои видео"], [`tv.${k}.spotify`, "Spotify"]]])
+  .concat([["🖥 Экран Mac", [["scr.g", "→ гостиная"], ["scr.s", "→ спальня"], ["scr.p", "→ проектор"], ["scr.off", "на мониторы"]]],
+    ["💻 Mac", [["mac.play", "Играть/пауза"], ["mac.next", "Дальше"], ["mac.prev", "Назад"], ["mac.up", "Громче"], ["mac.down", "Тише"], ["mac.dark", "Погасить мониторы"]]],
+    ["⏱ Подождать", [["wait.3", "3 с"], ["wait.5", "5 с"], ["wait.10", "10 с"], ["wait.20", "20 с"]]]]);
+const stepName = id => { for (const [g, a] of STEPS) for (const [k, n] of a) if (k === id) return `${g}: ${n}`; return id; };
+const SCIC = ["🍿", "🎬", "🎵", "🌙", "☀️", "🛋", "🛏", "🎮", "📺", "💡", "🧘", "🎧", "📚", "💤", "🚿", "⭐"];
+function userScenes() {
+  const ls = (D.home?.scenes || []).map(x => ({sid: x.id, ic: x.ic, name: x.name, steps: x.steps || []}));
+  for (const o of pendLive("den2-scp")) {
+    const i = ls.findIndex(x => x.sid === o.sid);
+    if (o.op === "del") { if (i >= 0) ls.splice(i, 1); continue; }
+    const it = {sid: o.sid, ic: o.ic, name: o.name, steps: o.steps, pend: true};
+    if (i >= 0) { if (JSON.stringify(ls[i].steps) !== JSON.stringify(o.steps) || ls[i].name !== o.name || ls[i].ic !== o.ic) ls[i] = it; } else ls.push(it);
+  }
+  return ls;
+}
+function sceneSheet(sid) {
+  const x = sid ? userScenes().find(y => y.sid === sid) : null;
+  scDraft = x ? {sid: x.sid, ic: x.ic, name: x.name, steps: [...x.steps]} : {sid: "", ic: "🍿", name: "", steps: []};
+  openSheet(`<h3>${x ? "Изменить сценарий" : "Свой сценарий"}</h3>
+   <form id="scf" style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
+    <div class="icp">${SCIC.map(i => `<button type="button" class="${i === scDraft.ic ? "on" : ""}" data-scic="${i}">${i}</button>`).join("")}</div>
+    <input class="inp" id="scname" placeholder="Название: Вечер, Утро, Сон…" value="${h(scDraft.name)}" autocomplete="off" maxlength="30">
+    <div class="ct" style="margin:4px 0 0">Шаги по порядку</div><div class="steps" id="steps"></div>
+    <div class="stepg">${STEPS.map(([g, a]) => `<div class="gl">${g}</div><div class="gb">${a.map(([k, n]) => `<button type="button" data-stadd="${k}">${n}</button>`).join("")}</div>`).join("")}</div>
+    <button class="btn pri" style="margin-top:6px">Сохранить</button></form>
+   ${x ? `<button class="btn red" style="width:100%;margin-top:8px" data-scdel="${h(x.sid)}">🗑 Удалить сценарий</button>` : ""}`);
+  drawSteps();
+}
+function drawSteps() {
+  const el = $("#steps"); if (!el || !scDraft) return;
+  el.innerHTML = scDraft.steps.length ? scDraft.steps.map((k, i) => `<div class="stp"><em>${i + 1}</em><span>${h(stepName(k))}</span><button type="button" data-strm="${i}" aria-label="Убрать">✕</button></div>`).join("")
+    : `<div class="small faint">Нажимай кнопки ниже — шаги встанут сюда по порядку. Между включением телевизора и приложением лучше «подождать 10 с».</div>`;
+}
+// ключ тачпада считаем заранее: если считать по нажатию, iPhone блокирует открытие окна после ожидания (10.12)
+let padTok = "", geoTok = "";
+async function padPrep() {
+  try {
+    const k = await crypto.subtle.importKey("raw", b64u(K), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+    const hx = async (w, n) => [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(w)))].slice(0, n).map(x => x.toString(16).padStart(2, "0")).join("");
+    padTok = await hx("den-pad", 16); geoTok = await hx("den-geo", 8);
+  } catch (e) { padTok = geoTok = ""; }
+}
+// «Команды» iPhone (10.12): ссылка «я у метро» — ntfy принимает сообщение обычной ссылкой, бот проверяет ключ
+const geoUrl = () => D?.inbox && geoTok ? `https://ntfy.sh/${D.inbox}/publish?message=geo%20metro%20${geoTok}` : "";
+function geoSheet() {
+  openSheet(`<h3>📍 Сводка у метро</h3>
+   <p class="small muted" style="margin-top:6px">Один раз, ≈ 5 минут. Нужна автоматизация в «Командах» на каждую станцию: у работы и у дома.</p>
+   <ol class="steps">
+    <li>Нажми <b>«Скопировать ссылку»</b> внизу.</li>
+    <li>Открой «Команды» → внизу <b>«Автоматизация»</b> → <b>＋</b>.</li>
+    <li><b>«Прибытие»</b> → Место: <b>«Выбрать»</b> → найди станцию метро, радиус поменьше (≈ 100 м) → «Готово». Спросит доступ к геопозиции — разреши.</li>
+    <li>Внизу выбери <b>«Запускать сразу»</b> (не «после подтверждения») → «Далее».</li>
+    <li>Нажми <b>«Новая пустая автоматизация»</b> → <b>«Добавить действие»</b>. В строке поиска сверху набери латиницей <b>URL</b> и выбери <b>«Получить содержимое URL»</b> (на английском iPhone — «Get Contents of URL»). Не путай с «URL» и «Открыть URL-адреса».</li>
+    <li>В действии нажми на бледное слово «URL», вставь ссылку. Больше ничего не меняй → «Готово».</li>
+    <li>Повтори для второй станции — ссылка та же.</li>
+   </ol>
+   <p class="small muted">Подошёл к метро после смены — придёт «🌙 Сводка дня», утром — «☀️ План на день». Нет сигнала — сводка как раньше, в 22:05.</p>
+   <button class="btn pri" style="width:100%;margin-top:10px" data-geocopy>📋 Скопировать ссылку</button>
+   <p class="small faint" style="margin-top:8px">В ссылке ключ — никому её не пересылай.</p>`);
+}
+// 10.12: сначала копия тачпада в «Дне» (та же картинка) — дома она сама уходит на Mac, не дома пишет «нет связи с домом»
+const padUrl = () => D.home?.pad && padTok ? `pad.html?t=${padTok}&tv=${remote}&h=${encodeURIComponent(D.home.pad)}&ih=${D.home.padih || ""}` : "";
+async function padOpen() {
+  if (!D.home?.pad) return toast("Тачпад на Mac не запущен — скажи Claude");
+  if (!padTok) await padPrep();
+  haptic(); location.href = padUrl();
+}
+const DEVT = [["📺", "Телевизор"], ["💡", "Свет"], ["🔌", "Розетка"], ["🔊", "Колонка"], ["📽", "Проектор"], ["🧩", "Другое"]];
+function devSheet() {
+  openSheet(`<h3>Новое устройство</h3>
+   <p class="small muted" style="margin-top:6px">Запишу заявку. Подключаю я: каждое устройство подключается по-своему. Когда будет готово, оно появится здесь кнопками.</p>
+   <form id="devf" data-ic="📺" style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
+    <div class="icp">${DEVT.map(([i, n], k) => `<button type="button" class="${k ? "" : "on"}" data-devt="${i}" title="${n}">${i}</button>`).join("")}</div>
+    <input class="inp" id="devname" placeholder="Что это: «лампа Xiaomi», «колонка JBL»…" autocomplete="off" maxlength="60">
+    <input class="inp" id="devroom" placeholder="Где: гостиная, спальня, кухня" autocomplete="off" maxlength="30">
+    <input class="inp" id="devwant" placeholder="Что должно уметь (можно пусто)" autocomplete="off" maxlength="200">
+    <button class="btn pri">Записать</button></form>
+   <p class="small faint" style="margin-top:9px">Телевизор LG: просто включи его в том же Wi‑Fi — дальше я сам, понадобится один раз нажать «Разрешить» на экране.</p>`);
+}
+function home() {
+  const H = D.home && !D.home.error ? D.home : {}, tv = H.tv || {}, mac = H.mac || {}, sp = mac.spotify, L = H.last;
+  const tvCard = (k, n) => { const on = tv[n.toLowerCase()]; return `<div class="card glass"><div class="ct" style="margin:0">📺 ${n}</div><div class="small muted">${on === undefined ? "нет связи" : on ? "включён" : "выключен"}</div>
+    <div class="seg"><button class="${on ? "on" : ""}" data-home="tv.${k}.on">Вкл</button><button class="${on === false ? "off" : ""}" data-home="tv.${k}.off">Выкл</button></div></div>`; };
+  const HB = (id, ic, n) => `<button class="hb" data-home="${id}"><i>${ic}</i>${n}</button>`;
+  return `${nav("🏠 Дом", `<span class="small faint">${H._t ? "на " + new Date(H._t * 1000).toTimeString().slice(0, 5) : ""}</span>`)}
+  ${L ? `<div class="small muted">${L.ok ? "✓" : "⚠️"} ${h(L.title)} · ${h(L.at)}${L.ok ? "" : " — " + h(L.out)}</div>` : ""}
+  <div class="scenes">
+   <button class="sc glass" data-home="scene.kino" data-confirm="Кино: включить гостиную, открыть HDrezka, громкость 15?"><span class="ic" style="background:linear-gradient(135deg,#FF5FA2,#9B5CFF)">🎬</span><span><b>Кино</b><small>HDrezka на ТВ, звук 15</small></span></button>
+   <button class="sc glass" data-sheet="music"><span class="ic" style="background:linear-gradient(135deg,#1ED760,#13A84A)">🎵</span><span><b>Музыка</b><small>Spotify ❤️ · YouTube ❤️</small></span></button>
+   <button class="sc glass" data-home="scene.out" data-confirm="Ухожу: выключить оба телевизора, убрать экран Mac с телевизора и поставить музыку на паузу? Сам Mac и боты работают дальше."><span class="ic" style="background:linear-gradient(135deg,#5B7CFF,#3A4DB8)">🚪</span><span><b>Ухожу</b><small>всё выключить</small></span></button>
+   ${userScenes().map(x => `<button class="sc glass${scEdit ? " edit" : ""}" ${scEdit ? `data-scedit="${h(x.sid)}"` : `data-home="user.${h(x.sid)}"`}><span class="ic" style="background:${avBg(x.sid)}">${x.ic}</span><span><b>${h(x.name)}</b><small>${x.steps.filter(z => !z.startsWith("wait.")).length} ${scEdit ? "· изменить" : "действ."}${x.pend ? " ⏳" : ""}</small></span></button>`).join("")}
+   <button class="sc glass add" data-scnew><span class="ic glass">＋</span><span><b>Свой</b><small>собрать сценарий</small></span></button>
+  </div>
+  ${userScenes().length ? `<button class="small faint" style="align-self:flex-end;padding:2px 4px" data-sctog>${scEdit ? "Готово" : "✏️ Изменить свои"}</button>` : ""}
+  <div class="tvs">${tvCard("g", "Гостиная")}${tvCard("s", "Спальня")}</div>
+  <div class="card glass"><div class="mhd"><b style="font:650 16px Onest,sans-serif">🎮 Пульт</b></div>
+   <div class="seg" style="margin:8px 0 10px"><button class="${remote === "g" ? "on" : ""}" data-remote="g">Гостиная</button><button class="${remote === "s" ? "on" : ""}" data-remote="s">Спальня</button></div>
+   <div class="hgrid">${HB(`tv.${remote}.down`, "🔉", "Тише")}${HB(`tv.${remote}.up`, "🔊", "Громче")}${HB(`tv.${remote}.mute`, "🔇", "Без звука")}
+   ${HB(`tv.${remote}.unmute`, "🔈", "Звук")}${HB(`tv.${remote}.youtube`, "▶️", "YouTube")}${HB(`tv.${remote}.liked`, "❤️", "Мои видео")}</div>
+   <button class="btn pri" style="width:100%;margin-top:9px" data-pad>🖱 Тачпад: телевизоры и Mac</button>
+   <div class="small faint" style="margin-top:6px">Дома, в том же Wi‑Fi, что и Mac. Сверху выбираешь, чем управлять; ⌨️ — клавиатура телефона печатает на экране. Проектор показывает экран Mac — управляешь им через «Mac».</div></div>
+  <div class="card glass"><div class="ct">🖥 Экран Mac на телевизор</div><div class="hgrid">${HB("scr.g", "🛋", "Гостиная")}${HB("scr.s", "🛏", "Спальня")}${HB("scr.p", "📽", "Проектор")}</div>
+   <button class="btn" style="width:100%;margin-top:7px" data-home="scr.off">Вернуть на мониторы</button></div>
+  <div class="card glass"><div class="ct" style="margin-bottom:2px">💻 Mac · Spotify</div><div class="small muted" style="margin-bottom:9px">${sp ? `${sp.playing ? "▶︎ играет" : "⏸ пауза"}${sp.track ? " — " + h(sp.track) : ""}${sp.vol != null ? ` · громкость ${sp.vol}` : ""}` : "Spotify закрыт — «Играть» откроет его"}</div>
+   <div class="hgrid">${HB("mac.prev", "⏮", "Назад")}${HB("mac.play", "⏯", "Играть")}${HB("mac.next", "⏭", "Дальше")}${HB("mac.down", "🔉", "Тише")}${HB("mac.up", "🔊", "Громче")}${HB("mac.dark", "🌙", "Мониторы")}</div>
+   <div class="small faint" style="margin-top:7px">«Мониторы» только гасят экраны: Mac и боты работают дальше. Mac при этом блокируется — «Экран на ТВ» заработает после разблокировки.</div></div>
+  <div class="card glass"><div class="ct">📍 Сводка у метро</div>
+   <div class="small muted">Подошёл к метро — на телефон приходит сводка. Настраивается в «Командах» iPhone один раз.${H.geo ? ` Последний сигнал: ${h(H.geo)}.` : ""}</div>
+   <div class="row" style="margin-top:9px"><button class="btn pri" data-geocopy>📋 Скопировать ссылку</button><button class="btn" data-geohow>Как настроить</button></div></div>
+  <div class="card glass"><div class="ct">🔌 Устройства</div>
+   ${(H.devreq || []).length ? H.devreq.map(d => `<div class="li"><span>${h(d.ic || "🧩")} ${h(d.name)}${d.room ? ` · ${h(d.room)}` : ""}</span><span class="faint">${d.st === "ok" ? "готово" : "ждёт настройки"}</span></div>`).join("") : `<div class="small muted">Сейчас: 2 телевизора LG, проектор, Mac.</div>`}
+   <button class="btn" style="width:100%;margin-top:9px" data-devnew>＋ Новое устройство</button></div>`;
+}
+
+/* ─────────── уведомления на телефон (как в старом «Дне», 09.12): подписка → Mac, пуши шлёт бот дня ─────────── */
+function pushState() {
+  if (!D?.push?.vapid) return "none";
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return ios && !SA ? "install" : "none";
+  if (Notification.permission === "denied") return "denied";
+  const mine = localStorage.getItem("den-push");
+  if (Notification.permission === "granted" && mine) return (D.push.ids || []).includes(mine) ? "on" : "wait";
+  return "off";
+}
+function pushCard() {
+  const s = pushState();
+  if (s === "off") return `<div class="card glass pushc"><div class="ct">🔔 Уведомления на этот телефон</div><div class="small muted">Напоминания за 10 минут, «Вышел?», сводка в 22:05 и сообщения от Claude.</div><button class="btn pri" style="width:100%;margin-top:10px" data-push>Включить уведомления</button></div>`;
+  if (s === "install") return `<div class="card glass pushc"><div class="ct">🔔 Чтобы приходили уведомления</div><div class="small muted">Safari → «Поделиться» → «На экран „Домой“», потом открой «День» с иконки.</div></div>`;
+  if (s === "denied") return `<div class="card glass"><div class="ct">🔕 Уведомления выключены</div><div class="small muted">Настройки iPhone → Уведомления → День → Допуск уведомлений.</div></div>`;
+  if (s === "wait") return `<div class="small faint">🔔 Mac подключает этот телефон к уведомлениям…</div>`;
+  return "";
+}
+const subId = async ep => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ep)))].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
+async function sendSub(sub) {
+  const j = sub.toJSON();
+  localStorage.setItem("den-push", await subId(j.endpoint)); localStorage.setItem("den-push-at", String(Date.now()));
+  await send({a: "push", sub: {endpoint: j.endpoint, keys: j.keys}});
+}
+async function enablePush() {
+  try {
+    const p = await Notification.requestPermission();   // первым делом — iPhone спрашивает только по нажатию
+    if (p !== "granted") { toast("Без разрешения уведомления не придут"); return render(); }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(D.push.vapid)});
+    await sendSub(sub); toast("Готово 🔔 Сейчас придёт пробное уведомление");
+  } catch (e) { toast("Не получилось: " + (e.message || e)); }
+  render();
+}
+async function checkPush() {   // подписка потерялась на Mac или сменилась — отправить заново (не чаще раза в 10 минут)
+  try {
+    if (!D?.push?.vapid || !("PushManager" in window) || Notification.permission !== "granted" || !localStorage.getItem("den-push")) return;
+    if (Date.now() - Number(localStorage.getItem("den-push-at") || 0) < 10 * 60e3) return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(D.push.vapid)});
+    if (!(D.push.ids || []).includes(await subId(sub.endpoint))) await sendSub(sub);
+  } catch (e) { /* попробуем при следующем открытии */ }
+}
+
+/* ─────────── колокольчик ─────────── */
+function bell() {
+  const dec = decisions(), ns = notes(), seen = seenAt();
+  const when = at => { if (!at) return ""; const d = at.slice(0, 10); return (d === D.today.date ? "сегодня" : dmy(d)) + " " + at.slice(11, 16); };
+  const item = (ic, p, src, acts, fresh) => `<div class="nt glass"${fresh ? ' style="border-color:rgba(58,139,255,.5)"' : ""}><span class="ic">${ic}</span><div class="tx"><p>${h(p)}</p><small>${h(src)}</small>${acts || ""}</div></div>`;
+  const grp = {claude: ["✅ Сделал Claude", []], done: ["🏠 Дом, график, деньги", []], rem: ["⏰ Напоминания", []]};
+  for (const n of ns.slice(0, 40)) grp[n.kind][1].push(item(n.kind === "claude" ? "💬" : n.kind === "done" ? "✔️" : "🔔", n.body || n.title, `${n.title} · ${when(n.at)}`, "", (n.at || "") > seen));
+  const showDec = bellTab === "all" || bellTab === "dec";
+  return `${nav("🔔 Уведомления")}${pushCard()}<div class="small faint" style="margin:-4px 0 2px 2px">Все пуши — даже смахнутые</div>
+  <div class="chips">${[["all", "Все"], ["dec", `Решить${dec.length ? " " + dec.length : ""}`], ["claude", "Сделано"], ["rem", "Напоминания"]].map(([k, n]) => `<button class="${bellTab === k ? "on" : ""}" data-btab="${k}">${n}</button>`).join("")}</div>
+  ${showDec && dec.length ? `<div class="grp">🔴 Ждёт решения</div>${decList(dec)}` : ""}
+  ${showDec && !dec.length && bellTab === "dec" ? `<div class="card glass muted">Решений не ждёт ✓</div>` : ""}
+  ${Object.entries(grp).filter(([k, [, a]]) => a.length && (bellTab === "all" || bellTab === k || (bellTab === "claude" && k === "done"))).map(([, [n, a]]) => `<div class="grp">${n}</div>${a.join("")}`).join("")}
+  ${!ns.length && !dec.length ? `<div class="card glass muted">Пока пусто. Сюда попадают все пуши — даже те, что смахнул.</div>` : ""}`;
+}
+
+/* ─────────── этап 2: ШТАБ, новости, учёба, стримы, еда, зал и лицо ─────────── */
+const ST = {go: ["#3DDC97", "работает"], slow: ["#FFB020", "в работе"], stop: ["#FF4D5E", "ждёт тебя"], wait: ["#FF4D5E", "ждёт тебя"], red: ["#FF4D5E", "ждёт тебя"], pause: ["#8E9BB5", "пауза"]};
+const lt = x => `<div class="li lt"><span>${h(x)}</span></div>`;
+function shtab() {
+  const S = D.feeds?.utro?.shtab || {}, SV = D.feeds?.svodka || {}, dn = store(DONE, {});
+  const dec = decisions(), soonL = (S.soon || []).filter(x => !x.date || x.date >= D.today.date).slice(0, 6);
+  return `${nav("🏢 ШТАБ")}
+  ${S.headline ? `<div class="card glass hero"><div class="small muted">Главное на утро</div><div style="font-size:17px;margin-top:4px;line-height:1.35">${h(S.headline)}</div></div>` : ""}
+  ${dec.length ? `<div class="grp">🔴 Ждёт тебя · ${dec.length}</div>${decList(dec)}<div class="small faint" style="margin:-2px 0 4px 4px">Тот же список, что на главном. Ответил тут — пропало везде.</div>` : `<div class="card glass muted">Вопросов к тебе нет ✓</div>`}
+  ${(S.projects || []).length ? `<div class="grp">Проекты</div><div class="card glass">${S.projects.map(p => { const [c, n] = ST[p.state] || ["#8E9BB5", p.state]; return `<div class="pj"><span class="pi">${p.icon}</span><span class="tx"><b>${h(p.name)}</b><small>${h(p.line)}</small></span><span class="st" style="--k:${c}">${h(n)}</span></div>`; }).join("")}</div>` : ""}
+  ${soonL.length ? `<div class="grp">📅 Скоро</div><div class="card glass">${soonL.map(x => `<div class="li lt"><span>${h(x.text)}</span><span class="faint">${x.date ? dmy(x.date) : ""}</span></div>`).join("")}</div>` : ""}
+  ${(SV.decided || []).length ? `<div class="grp">🕑 Последние решения</div><div class="card glass">${SV.decided.slice(0, 5).map(x => `<div class="li lt"><span><b style="font-size:14.5px">${h(x.t)}</b> <span class="muted">${h(x.x)}</span></span></div>`).join("")}</div>` : ""}
+  ${(SV.paused || []).length ? `<div class="grp">⏸ На паузе</div><div class="card glass">${SV.paused.slice(0, 6).map(x => lt(x.t)).join("")}</div>` : ""}`;
+}
+
+let newsTab = "fresh";
+function news() {
+  const N = D.feeds?.news || [], U = D.feeds?.utro || {}, A = U.ai || [], W = U.words || [];
+  const card = (id, top, t, what, use, url) => `<div class="news glass"><button class="nh" data-ex><small>${h(top)}</small><b>${h(t)}</b>${what ? `<p>${h(what)}</p>` : ""}</button>
+    <div class="nb"><div>${use ? `<div class="use">💡 ${h(use)}</div>` : ""}${url ? `<a href="${h(url)}" target="_blank" rel="noopener">Открыть источник</a>` : ""}</div></div></div>`;
+  let body = "";
+  if (newsTab === "fresh") body = N.slice(0, 15).map((x, i) => card("n" + i, x.d === D.today.date ? "сегодня" : dmy(x.d), x.t, x.what, x.use, x.url)).join("");
+  if (newsTab === "ai") body = A.map((x, i) => card("a" + i, "ИИ за утро", x.title, x.what, x.use, x.url)).join("");
+  if (newsTab === "words") body = W.length ? `<div class="card glass">${W.map(w => `<div class="li lt"><span><b>${h(w.word)}</b> — <span class="muted">${h(w.meaning)}</span></span></div>`).join("")}</div>` : "";
+  return `${nav("📰 Новости")}
+  <div class="chips">${[["fresh", "Свежее"], ["ai", `ИИ за утро${A.length ? " " + A.length : ""}`], ["words", "Слова"]].map(([k, n]) => `<button class="${newsTab === k ? "on" : ""}" data-ntab="${k}">${n}</button>`).join("")}</div>
+  ${body || `<div class="card glass muted">Пока пусто — утренний выпуск приходит в 9:00.</div>`}
+  <div class="small faint" style="text-align:center">Нажми на новость — откроется «что это тебе» и ссылка</div>`;
+}
+
+function learnChats() {
+  const L = D.feeds?.learn || {}, W = D.feeds?.utro?.words || [];
+  return [...(L.chats || []), {id: "words", ic: "🤖", name: "ИИ: новые слова", msgs: W.map(w => `${w.word} — ${w.meaning}`)}].filter(c => c.msgs?.length);
+}
+function unreadIn(c) { const last = store("den2-read", {})[c.id]; if (last == null) return c.msgs.length; const i = c.msgs.lastIndexOf(last); return i < 0 ? c.msgs.length : c.msgs.length - 1 - i; }
+function learnUnread() { return learnChats().filter(c => unreadIn(c)).length; }
+/* правки, которые ещё не дошли до Mac (обучалки, сценарии): видны сразу, пропадают, когда Mac прислал свежие данные */
+function pendLive(key) { const built = Date.parse(D?.built || 0) || 0, now = Date.now(); return store(key, []).filter(o => now - o.ts < 30 * 60e3 && !(built > o.ts + 70e3)); }
+function pendAdd(key, o) { put(key, [...pendLive(key), {...o, ts: Date.now()}].slice(-40)); }
+const AVB = ["#5AA9FF,#3A6BD9", "#FF8A6B,#E0485A", "#7BE08A,#2FA75A", "#C792FF,#7A4FE0", "#FFD36B,#E59A2F", "#6BE3FF,#1F9BC9", "#FF8AD8,#C9459A"];
+const avBg = id => `linear-gradient(160deg,${AVB[[...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % AVB.length]})`;
+function ownTopics() {
+  const ts = (D.feeds?.learn?.own || []).map(t => ({...t, msgs: [...(t.msgs || [])]}));
+  for (const o of pendLive("den2-lp")) {
+    const t = ts.find(x => x.id === o.tid);
+    if (o.op === "add") { if (!t) ts.push({id: o.tid, ic: o.ic, name: o.name, goal: o.goal, paused: false, msgs: []}); continue; }
+    if (!t) continue;
+    if (o.op === "edit") Object.assign(t, {ic: o.ic || t.ic, name: o.name || t.name, goal: o.goal ?? t.goal});
+    else if (o.op === "pause") t.paused = o.on;
+    else if (o.op === "del") ts.splice(ts.indexOf(t), 1);
+    else if (o.op === "msg" && !t.msgs.slice(-5).some(m => m.me && m.t === o.text)) t.msgs.push({me: true, t: o.text, pend: true});
+  }
+  return ts;
+}
+function learnOp(o) { pendAdd("den2-lp", o); send({a: "learn", ...o}); }
+const LIC = ["📚", "🐍", "🧪", "💻", "🇬🇧", "🇷🇴", "🎮", "🧠", "🎨", "🎸", "📈", "🚗", "🏋️", "✍️", "🤖", "🧾"];
+function learnSheet(tid) {
+  const t = tid ? ownTopics().find(x => x.id === tid) : null, ic = t?.ic || "📚";
+  openSheet(`<h3>${t ? "Настроить обучалку" : "Новая обучалка"}</h3>
+   <form id="lef" data-tid="${t ? h(t.id) : ""}" data-ic="${h(ic)}" style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
+    <div class="icp">${LIC.map(x => `<button type="button" class="${x === ic ? "on" : ""}" data-lic="${x}">${x}</button>`).join("")}</div>
+    <input class="inp" id="lename" placeholder="Название: Python, вождение, гитара…" value="${h(t?.name || "")}" autocomplete="off" maxlength="40">
+    <input class="inp" id="legoal" placeholder="Что хочу уметь (можно пусто)" value="${h(t?.goal || "")}" autocomplete="off" maxlength="300">
+    <button class="btn pri">${t ? "Сохранить" : "Создать"}</button></form>
+   ${t ? `<div class="row" style="margin-top:9px"><button class="btn" data-lpause="${h(t.id)}">${t.paused ? "▶️ Продолжить" : "⏸ Пауза"}</button><button class="btn red" data-ldel="${h(t.id)}">🗑 Удалить</button></div>` : `<p class="small faint" style="margin-top:10px">Обучалка — отдельный чат. Пиши туда вопросы: сейчас их читает Claude, на этапе 5 будет отвечать ИИ на Mac.</p>`}`);
+}
+function learn() {
+  const L = D.feeds?.learn || {}, cs = learnChats(), own = ownTopics(), act = own.filter(t => !t.paused), pz = own.filter(t => t.paused);
+  const ownRow = t => { const m = t.msgs[t.msgs.length - 1]; return `<button class="tgc" data-go="chat" data-arg="u:${h(t.id)}"><span class="av" style="background:${avBg(t.id)}">${t.ic}</span><span class="tx"><span class="t1"><b>${h(t.name)}</b><small>${t.msgs.length || ""}</small></span><span class="t2"><span>${h(m ? (m.me ? "Ты: " : "") + m.t : t.goal ? "🎯 " + t.goal : "пока пусто — задай первый вопрос")}</span></span></span></button>`; };
+  return `${nav("🎓 Учёба", `<button class="back glass txt" data-lnew aria-label="Новая обучалка">＋</button>`)}
+  ${L.pause?.length ? `<div class="card glass small muted">⏸ ${h(L.pause[0])}</div>` : ""}
+  ${act.length ? `<div class="grp">Мои обучалки</div><div class="tg glass">${act.map(ownRow).join("")}</div>` : ""}
+  <button class="newb" data-lnew><span class="pl">＋</span><span><b>Новая обучалка</b><small>что угодно: Python, вождение, гитара</small></span></button>
+  <div class="grp">План учёбы</div>
+  <div class="tg glass">${cs.map(c => { const un = unreadIn(c); return `<button class="tgc" data-go="chat" data-arg="${c.id}"><span class="av">${c.ic}</span><span class="tx"><span class="t1"><b>${h(c.name)}</b><small>${c.msgs.length}</small></span><span class="t2"><span>${h(c.msgs[c.msgs.length - 1])}</span>${un ? `<em>${un}</em>` : ""}</span></span></button>`; }).join("")}</div>
+  ${pz.length ? `<div class="grp">⏸ На паузе</div><div class="tg glass" style="opacity:.6">${pz.map(ownRow).join("")}</div>` : ""}
+  <div class="small faint" style="text-align:center">Уроки курса появятся здесь отдельными чатами, когда он начнётся</div>`;
+}
+function chat(id) {
+  if (String(id).startsWith("u:")) return ownChat(String(id).slice(2));
+  const c = learnChats().find(x => x.id === id);
+  if (!c) return nav("🎓 Учёба") + `<div class="card glass muted">Чат пропал из плана</div>`;
+  const r = store("den2-read", {}); r[c.id] = c.msgs[c.msgs.length - 1]; put("den2-read", r);
+  return `${nav(`${c.ic} ${h(c.name)}`)}${c.msgs.map(m => `<div class="bub">${h(m)}</div>`).join("")}`;
+}
+function ownChat(tid) {
+  const t = ownTopics().find(x => x.id === tid);
+  if (!t) return nav("🎓 Учёба") + `<div class="card glass muted">Этой обучалки больше нет</div>`;
+  return `${nav(`${t.ic} ${h(t.name)}`, `<button class="back glass txt" data-lmng="${h(t.id)}" aria-label="Настроить">⋯</button>`)}
+  ${t.paused ? `<div class="card glass small muted">⏸ На паузе — вопросы писать всё равно можно</div>` : ""}
+  ${t.goal ? `<div class="bub goal">🎯 ${h(t.goal)}</div>` : ""}
+  ${t.msgs.map(m => `<div class="bub${m.me ? " me" : ""}${m.pend ? " pend" : ""}">${h(m.t)}</div>`).join("")}
+  ${t.msgs.length ? "" : `<div class="card glass small muted">Напиши внизу первый вопрос или что хочешь выучить. Сейчас вопросы читает Claude, на этапе 5 ИИ на Mac будет отвечать прямо здесь.</div>`}`;
+}
+
+function streams() {
+  const today = D.today.date, dn = store(DONE, {}), S = D.feeds?.stream || {};
+  const list = (D.streams || []).filter(s => s.dates.some(x => x >= today)).sort((a, b) => a.dates[0].localeCompare(b.dates[0])), ns = list[0];
+  const d0 = ns ? daysTo(ns.dates.find(x => x >= today)) : 0;
+  const row = s => { const id = sKey(s), a = sAns(s); return `<div class="li lt" style="align-items:center"><span>${h(s.when)} · ${h(s.time)}</span>${a === "да" ? `<span class="plus">✓ да</span>` : a === "нет" ? `<span class="minus">✗ нет</span>` : dn[id] ? `<span class="faint">ответ ушёл</span>` : `<span style="display:flex;gap:6px"><button class="btn pri" style="padding:6px 14px" data-dec="${h(id)}" data-v="да">Да</button><button class="btn" style="padding:6px 14px" data-dec="${h(id)}" data-v="нет">Нет</button></span>`}</div>`; };
+  return `${nav("🎮 Стримы")}
+  ${ns ? `<div class="card glass hero"><div class="small muted">Ближайший стрим</div><div class="dish" style="margin-bottom:4px">${h(ns.when)}</div>
+    <div class="muted">${h(ns.time)} · ${d0 === 0 ? "сегодня" : d0 === 1 ? "завтра" : `через ${d0} дн`}${sAns(ns) === "да" ? " · ✓ в графике" : " · ждёт твоего «да»"}</div></div>` : `<div class="card glass muted">Стримов в графике нет</div>`}
+  ${list.length ? `<div class="card glass"><div class="ct">Дни стримов</div>${list.slice(0, 20).map(row).join("")}</div>` : ""}
+  ${S.date ? `<div class="grp">Темы к стриму ${h(dmy(S.date))}</div>
+   <div class="small faint" style="margin:-4px 2px 0">${S.fresh ? `Свежие, собраны ${h(S.made || "")}: новости GTA 6 за неделю и новые темы — без повторов прошлых стримов.` : `Запасные темы. Свежие (новости GTA 6 и новые темы) соберутся сами ${S.date === today ? "в течение часа" : "утром в день стрима"}.`}</div>` : ""}
+  ${S.open ? `<div class="card glass"><div class="ct">🎬 Начало стрима</div><div style="font-size:15.5px;line-height:1.4">${h(S.open)}</div></div>` : ""}
+  ${(S.news || []).length ? `<div class="card glass"><div class="ct">📰 Свежее про GTA 6</div>${S.news.map(n => `<div class="sn"><b>${h(n.t)}</b><span>${h(n.say)}</span></div>`).join("")}</div>` : ""}
+  ${(S.talk || []).length ? `<div class="card glass"><div class="ct">💬 О чём говорить</div>${S.talk.map(lt).join("")}</div>` : ""}
+  ${(S.chat || []).length ? `<div class="card glass"><div class="ct">🗳 Спроси чат</div>${S.chat.map(lt).join("")}</div>` : ""}
+  ${(S.challenge || []).length ? `<div class="card glass"><div class="ct">🎯 Челлендж</div>${S.challenge.map(lt).join("")}</div>` : ""}
+  ${(S.hooks || []).length ? `<div class="card glass"><div class="ct">✂️ Заголовки для клипов</div>${S.hooks.map(lt).join("")}</div>` : ""}
+  <div class="small faint" style="text-align:center">«Да» — стрим сразу в графике стримов (его видит и Claude на Windows), «нет» — убирается.</div>`;
+}
+
+function weekKey() { const d = dd(D.today.date); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+function food() {
+  const F = D.feeds?.food || {}, w = F.week || [], t = w[0], got = store("den2-shop", {})[weekKey()] || [];
+  const ck = (attr, on, x, pr) => `<button class="ck${on ? " on" : ""}" ${attr}><span class="chk ${on ? "on" : ""}">${on ? "✓" : ""}</span><span style="flex:1">${h(x)}${pr ? `<small class="faint" style="display:block;font-size:12.5px">${h(pr)}</small>` : ""}</span></button>`;
+  const shop = F.shop || [], pd = shop.find(p => p.to)?.to;
+  return `${nav("🍳 Еда")}
+  ${t ? `<div class="card glass hero" style="background:linear-gradient(135deg,rgba(255,176,32,.2),rgba(255,90,100,.07))"><div class="small muted">Сегодня на ужин</div><div class="dish">${h(t.dinner)}</div>
+    <div class="ingr">${(t.ingr || "").split(" · ").filter(Boolean).map(x => `<span>${h(x)}</span>`).join("")}</div>${t.side ? `<div class="small muted" style="margin-top:9px">Гарнир: ${h(t.side)}</div>` : ""}</div>` : ""}
+  ${w.length > 1 ? `<div class="hs">${w.slice(1).map(x => `<div class="wk glass"><small>${h(x.wd)} ${h(x.dm)}</small><b>${h(x.dinner)}</b></div>`).join("")}</div>` : ""}
+  ${likesCard()}
+  ${(F.buy || []).length ? `<div class="card glass"><div class="ct">🛒 Список в Penny <span class="small faint">${F.buy.filter(x => got.includes(x.what)).length}/${F.buy.length}</span></div>
+   <div class="small faint" style="margin:-4px 0 4px">Карточки из каталога Penny этой недели${F.buy.find(x => x.to) ? `, цены до ${dmy(F.buy.find(x => x.to).to)}` : ""}. Обновляются каждое утро.</div>
+   ${F.buy.map((x, i) => pennyRow(x, i, got.includes(x.what))).join("")}</div>` : ""}
+  ${(F.cook || []).length ? `<div class="card glass"><div class="ct">🧑‍🍳 Готовка</div>${F.cook.map(lt).join("")}</div>` : ""}
+  ${(F.day || []).length ? `<div class="card glass"><div class="ct">🥗 Рацион на день</div>${F.day.map(lt).join("")}</div>` : ""}`;
+}
+
+function pennyRow(x, i, on) {
+  const price = x.now ? (x.regular ? `<b>${h(x.price)}</b> с картой · ${h(x.regular)} без` : `<b>${h(x.price)}</b>`) + (x.kg ? " за кг" : "") : "";
+  return `<button class="ck pr${on ? " on" : ""}" data-shop="${i}"><span class="chk ${on ? "on" : ""}">${on ? "✓" : ""}</span>
+   ${x.photo ? `<img src="${h(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i class="noph">🛒</i>`}
+   <span class="tx"><b>${h(x.what)}</b>${x.pack ? ` <span class="faint">· ${h(x.pack)}</span>` : ""}
+    ${x.name ? `<small>${h(x.name)}</small>` : ""}
+    ${x.now ? `<small class="pp">${price} лей</small>` : `<small class="pw">Не по акции на этой неделе — ищи на полке${x.plan ? ` · раньше ${h(x.plan.replace(/^[а-яё]+ /i, ""))}` : ""}</small>`}</span></button>`;
+}
+
+/* ─────────── кто что ест (09.12): по каждому продукту — ест ли владелец и ест ли Ксюша ─────────── */
+const LK = "den2-likes", LKQ = "den2-likes-q";
+let likeF = "all", likeT;
+function likeVal(n, who) {
+  const loc = store(LK, {})[n];
+  if (loc && who in loc) return loc[who];
+  const v = (D.feeds?.food?.likes || {})[n]; return v && who in v ? v[who] : null;
+}
+function likeStats() {
+  const all = (D.feeds?.food?.products || []).flatMap(c => c.items), st = n => [likeVal(n, "me"), likeVal(n, "k")];
+  return {all: all.length, done: all.filter(n => st(n).every(x => x !== null)).length, no: all.filter(n => st(n).some(x => x === false)).length};
+}
+function likesCard() {
+  if (!(D.feeds?.food?.products || []).length) return "";
+  const k = likeStats();
+  return `<button class="card glass rowbtn" data-go="likes"><span class="ic">🥗</span><span><b>Кто что ест</b><small>${k.done ? `отмечено ${k.done} из ${k.all} · не едим: ${k.no}` : `${k.all} продуктов — отметь, что вы с Ксюшей едите`}</small></span><i>›</i></button>`;
+}
+function likesView() {
+  const P = D.feeds?.food?.products || [], k = likeStats();
+  // местные отметки, которые Mac уже записал, убираем
+  const loc = store(LK, {}), mac = D.feeds?.food?.likes || {}, q = store(LKQ, {});
+  for (const [n, v] of Object.entries(loc)) if (!q[n] && ["me", "k"].every(w => !(w in v) || (mac[n]?.[w] ?? null) === v[w])) delete loc[n];
+  put(LK, loc);
+  const pill = (n, who, lab) => { const v = likeVal(n, who); return `<button class="lk${v === true ? " y" : v === false ? " n" : ""}" data-like="${h(n)}" data-who="${who}">${lab} ${v === true ? "✓" : v === false ? "✗" : "?"}</button>`; };
+  const show = n => { const a = [likeVal(n, "me"), likeVal(n, "k")]; return likeF === "all" || (likeF === "todo" && a.includes(null)) || (likeF === "no" && a.includes(false)); };
+  const body = P.map(c => { const its = c.items.filter(show); return its.length ? `<div class="grp">${h(c.cat)}</div><div class="card glass" style="padding:3px 12px">${its.map(n => `<div class="lkr"><span>${h(n)}</span>${pill(n, "me", "Я")}${pill(n, "k", "Ксюша")}</div>`).join("")}</div>` : ""; }).join("");
+  return `${nav("🥗 Кто что ест")}
+  <div class="card glass"><div style="display:flex;align-items:baseline;gap:8px"><span class="big" style="font-size:32px" id="lkd">${k.done}</span><span class="muted">из ${k.all} отмечено · не едим: <b id="lkn">${k.no}</b></span></div>
+   <div class="small faint" style="margin-top:6px">Нажимай: ? → ✓ ест → ✗ не ест. Меню и закупки буду собирать только из того, что вы едите.</div></div>
+  <div class="chips">${[["all", "Все"], ["todo", "Не отмечено"], ["no", "Кто-то не ест"]].map(([f, n]) => `<button class="${likeF === f ? "on" : ""}" data-lf="${f}">${n}</button>`).join("")}</div>
+  ${body || `<div class="card glass muted">${likeF === "todo" ? "Всё отмечено ✓" : "Пусто"}</div>`}
+  <div class="small faint" style="text-align:center">Нет продукта в списке? Напиши его внизу — добавлю</div>`;
+}
+function likeTap(el) {
+  const n = el.dataset.like, who = el.dataset.who, v = likeVal(n, who), nv = v === null ? true : v === true ? false : null;
+  const loc = store(LK, {}); loc[n] = {...(loc[n] || {}), [who]: nv}; put(LK, loc);
+  const q = store(LKQ, {}); q[n] = {...(q[n] || {}), [who]: nv}; put(LKQ, q);
+  el.className = "lk" + (nv === true ? " y" : nv === false ? " n" : ""); el.textContent = `${who === "me" ? "Я" : "Ксюша"} ${nv === true ? "✓" : nv === false ? "✗" : "?"}`;
+  el.classList.add("pop"); haptic();
+  const k = likeStats(), d = $("#lkd"), no = $("#lkn"); if (d) d.textContent = k.done; if (no) no.textContent = k.no;
+  clearTimeout(likeT); likeT = setTimeout(likesFlush, 2500);
+}
+function likesFlush() {   // отметки уходят на Mac пачками (не больше 25 продуктов в одном сообщении)
+  clearTimeout(likeT);
+  const q = Object.entries(store(LKQ, {})); if (!q.length || !D) return;
+  for (let i = 0; i < q.length; i += 25) send({a: "food", op: "likes", set: Object.fromEntries(q.slice(i, i + 25))});
+  put(LKQ, {});
+}
+
+function faceDay(iso) { return store("den2-face", {})[iso || D.today.date] || {am: [], pm: []}; }
+function faceStreak() {
+  const f = store("den2-face", {}), n = (D.feeds?.body?.am || []).length; if (!n) return 0;
+  const d = dd(D.today.date), key = () => d.toISOString().slice(0, 10); let k = 0;
+  if ((f[key()]?.am || []).length < n) d.setDate(d.getDate() - 1);   // сегодня ещё не закончил — считаем со вчера
+  while ((f[key()]?.am || []).length >= n) { k++; d.setDate(d.getDate() - 1); }
+  return k;
+}
+function gym() {
+  const B = D.feeds?.body || {}, fd = faceDay(), k = faceStreak();
+  const list = (key, arr) => arr.map((x, i) => { const on = fd[key].includes(i); return `<button class="ck${on ? " on" : ""}" data-face="${key}:${i}"><span class="chk ${on ? "on" : ""}">${on ? "✓" : ""}</span><span>${h(x)}</span></button>`; }).join("");
+  return `${nav("💪 Зал и лицо")}
+  <div class="card glass streak"><span class="fl">${k}</span><span><b style="font-size:16px">${k ? (k === 1 ? "день подряд" : k < 5 ? "дня подряд" : "дней подряд") : "Начни серию"}</b><div class="small muted">${k ? "утро сделано полностью" : "отметь все пункты утра — пойдёт счёт"}</div></span></div>
+  ${(B.am || []).length ? `<div class="card glass"><div class="ct">☀️ Утро <span class="small faint">${fd.am.length}/${B.am.length}</span></div>${list("am", B.am)}</div>` : ""}
+  ${(B.pm || []).length ? `<div class="card glass"><div class="ct">🌙 Вечер <span class="small faint">${fd.pm.length}/${B.pm.length}</span></div>${list("pm", B.pm)}</div>` : ""}
+  <div class="card glass"><div class="ct">🏋️ Зал</div><div class="small muted">На паузе до переезда, план — с 15.01.</div>${(B.goal || []).slice(0, 3).map(lt).join("")}</div>
+  ${(B.weight || []).length ? `<div class="card glass"><div class="ct">⚖️ Вес</div>${B.weight.filter(x => !/^Дата/.test(x)).slice(0, 6).map(lt).join("")}<div class="small faint" style="margin-top:6px">Скажи внизу «вес 62» — запишу.</div></div>` : ""}`;
+}
+
+/* ─────────── экраны: стопка слоёв, переходы как в iOS, свайп вправо — назад ─────────── */
+const V = {main, money, mline, sched, home, bell, day: dayView, shtab, news, learn, chat, streams, food, gym, likes: likesView};
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches, DUR = 520, PAR = .28, DIM = .45;
+let navBusy = false, popSkip = 0, navT;
+function layer(v, arg) {
+  const el = document.createElement("section"); el.className = "scr";
+  el.innerHTML = `<div class="in"></div><div class="dim"></div>`;
+  $("#stage").appendChild(el);
+  return {v, arg, el, in: el.firstChild, dim: el.lastChild};
+}
+function paint(s) {
+  if (!D || !s) return;
+  try { s.in.innerHTML = V[s.v](s.arg) + (s.v !== "main" || macOld() ? stamp() : ""); }   // 11.12: на главном — только если Mac пропал
+  catch (e) { s.in.innerHTML = nav("Ошибка") + `<div class="card glass">${h(String(e))}</div>`; }
+}
+// 11.12: Mac пропал (нет света или интернета) — берём нужный день из запаса на неделю вперёд
+function useAhead() {
+  if (!D?.today || !D.ahead?.length) return;
+  let pick = null;
+  for (const a of D.ahead) if (Date.parse(a.starts) <= Date.now()) pick = a;
+  if (pick && pick.date > D.today.date) D.today = pick;
+}
+function render() { useAhead(); paint(cur()); dockCtx(); }
+const anim = (el, a, b, ms, ease) => el.animate([a, b], {duration: ms, easing: ease || "cubic-bezier(.32,.72,0,1)", fill: "forwards"});
+const settle = (...as) => Promise.all(as.map(a => a.finished.catch(() => {})));
+function busyFor(ms) { navBusy = true; clearTimeout(navT); navT = setTimeout(() => { navBusy = false; }, ms + 250); }
+function push(v, arg, animate = true) {
+  if (navBusy || !V[v]) return;
+  if (v === "sched") monthOff = 0;   // 11.12: «График» всегда открывается на текущем месяце
+  const prev = cur(), s = layer(v, arg);
+  stack.push(s); ctxOver = null; paint(s); dockCtx();
+  if (v === "chat") s.in.scrollTop = 1e6;
+  history.pushState({n: stack.length}, "", "?tab=" + v + (arg ? "&arg=" + encodeURIComponent(arg) : ""));
+  if (!prev) return;
+  if (!animate || REDUCED) return prev.el.classList.add("under");
+  busyFor(DUR); haptic();
+  const W = innerWidth;
+  const a = anim(s.el, {transform: `translateX(${W}px)`}, {transform: "translateX(0)"}, DUR);
+  const b = anim(prev.el, {transform: "translateX(0)"}, {transform: `translateX(${-W * PAR}px)`}, DUR);
+  const c = anim(prev.dim, {opacity: 0}, {opacity: DIM}, DUR, "linear");
+  settle(a, b, c).then(() => { prev.el.classList.add("under"); [a, b, c].forEach(x => x.cancel()); navBusy = false; });
+}
+function pop(animate = true, fromX = 0, fromHistory = false) {
+  if (stack.length < 2 || (navBusy && !fromX)) return;
+  if (!fromHistory) { popSkip++; history.back(); }
+  const s = stack.pop(), prev = cur();
+  if (s.v === "bell") localStorage.setItem(SEEN, new Date().toISOString().slice(0, 16));
+  if (s.v === "likes") likesFlush();
+  ctxOver = null; prev.el.classList.remove("under"); paint(prev); dockCtx();
+  if (!animate || REDUCED) { s.el.remove(); prev.el.style.transform = ""; prev.dim.style.opacity = ""; navBusy = false; return; }
+  if (!fromX) haptic();
+  const W = innerWidth, k = 1 - fromX / W, dur = Math.max(240, DUR * k);
+  busyFor(dur);
+  const a = anim(s.el, {transform: `translateX(${fromX}px)`}, {transform: `translateX(${W}px)`}, dur);
+  const b = anim(prev.el, {transform: `translateX(${-W * PAR * k}px)`}, {transform: "translateX(0)"}, dur);
+  const c = anim(prev.dim, {opacity: DIM * k}, {opacity: 0}, dur, "linear");
+  settle(a, b, c).then(() => { s.el.remove(); [b, c].forEach(x => x.cancel()); prev.el.style.transform = ""; prev.dim.style.opacity = ""; navBusy = false; });
+}
+// «назад» браузера (Safari в обычном режиме сам рисует свайп) — без своей анимации
+addEventListener("popstate", () => { if (popSkip) { popSkip--; return; } if (stack.length > 1) pop(false, 0, true); });
+
+// свайп вправо из любого места экрана (в календаре — листает месяцы; с края — всегда назад)
+let G = null;
+document.addEventListener("touchstart", e => {
+  G = null;
+  if (stack.length < 2 || navBusy || $("#sheet").classList.contains("on") || e.touches.length !== 1 || !e.target.closest("#stage")) return;
+  const t = e.touches[0], edge = t.clientX < 28;
+  if (!navigator.standalone && t.clientX < 22) return;               // в Safari край — его собственный жест
+  const nos = e.target.closest(".calg, .hs, .chips, input, textarea, a");
+  if (nos && !edge) { if (nos.classList.contains("calg")) G = {x: t.clientX, y: t.clientY, cal: true}; return; }
+  G = {x: t.clientX, y: t.clientY, lock: null, lx: t.clientX, lt: performance.now(), vx: 0};
+}, {passive: true});
+// слушатели «пассивные»: прокрутка не ждёт скрипт (09.12 — раньше из-за этого подтормаживало)
+let rafX = null;
+document.addEventListener("touchmove", e => {
+  if (!G || G.cal) return;
+  const t = e.touches[0], dx = t.clientX - G.x, dy = t.clientY - G.y;
+  if (G.lock === null) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    G.lock = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.25 ? "x" : "no";
+    if (G.lock === "x") { cur().in.style.overflowY = "hidden"; dragStart(); }
+  }
+  if (G.lock !== "x") return;
+  const now = performance.now(); G.vx = .6 * G.vx + .4 * (t.clientX - G.lx) / Math.max(1, now - G.lt); G.lx = t.clientX; G.lt = now;
+  const x = Math.max(0, dx);
+  if (rafX === null) requestAnimationFrame(() => { if (G?.lock === "x") dragMove(rafX); rafX = null; });
+  rafX = x;
+}, {passive: true});
+document.addEventListener("touchend", e => {
+  if (!G) return;
+  const g = G, t = e.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y; G = null;
+  if (g.cal) { if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) monthStep(dx < 0 ? 1 : -1); return; }
+  if (g.lock !== "x") return;
+  cur().in.style.overflowY = "";
+  const x = Math.max(0, dx);
+  if (x > innerWidth * .32 || (g.vx > .35 && x > 30)) pop(true, x); else dragCancel(x);
+});
+document.addEventListener("touchcancel", () => { if (G?.lock === "x") { cur().in.style.overflowY = ""; dragCancel(Math.max(0, G.lx - G.x)); } G = null; });
+const pair = () => [cur(), stack[stack.length - 2]];
+function dragStart() { const [, p] = pair(); navBusy = true; clearTimeout(navT); p.el.classList.remove("under"); p.el.style.transform = `translateX(${-innerWidth * PAR}px)`; p.dim.style.opacity = DIM; }
+function dragMove(x) { const [s, p] = pair(), W = innerWidth, k = 1 - x / W; s.el.style.transform = `translateX(${x}px)`; p.el.style.transform = `translateX(${-W * PAR * k}px)`; p.dim.style.opacity = DIM * k; }
+function dragCancel(x) {
+  const [s, p] = pair(), W = innerWidth, k = 1 - x / W;
+  const a = anim(s.el, {transform: `translateX(${x}px)`}, {transform: "translateX(0)"}, 340);
+  const b = anim(p.el, {transform: `translateX(${-W * PAR * k}px)`}, {transform: `translateX(${-W * PAR}px)`}, 340);
+  settle(a, b).then(() => { a.cancel(); b.cancel(); s.el.style.transform = p.el.style.transform = ""; p.dim.style.opacity = ""; p.el.classList.add("under"); navBusy = false; });
+}
+function monthStep(d) {
+  const n = monthOff + d, cnt = new Set((D?.cal || []).map(c => c.d.slice(0, 7))).size;
+  if (n < 0 || n >= cnt) return;
+  monthOff = n; render(); haptic();
+  cur().in.querySelector(".calg")?.classList.add(d > 0 ? "slide-l" : "slide-r");
+}
+
+// лёгкая отдача в руку: iPhone с iOS 18 щёлкает «переключателем», Android — вибрацией
+function haptic() {
+  try {
+    if (navigator.vibrate) return navigator.vibrate(8);
+    const l = document.createElement("label"), i = document.createElement("input");
+    l.setAttribute("aria-hidden", "true"); l.style.display = "none"; i.type = "checkbox"; i.setAttribute("switch", "");
+    l.appendChild(i); document.head.appendChild(l); l.click(); l.remove();
+  } catch (e) { /* без отдачи */ }
+}
+const bump = sel => { const el = cur()?.in.querySelector(sel); if (el) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); } };
+
+/* ─────────── строка команд: раздел решает, куда уходит текст или голос ─────────── */
+const CTX = {main: ["⚡", "Авто", "скажи или напиши"], money: ["💰", "Деньги", "кофе 15 или +100"],
+  sched: ["📅", "График", "в субботу выходной"], home: ["🏠", "Дом", "включи телевизор"],
+  bell: ["💬", "Claude", "напиши Claude"], day: ["📋", "День", "проснулся или заметка"], shtab: ["🏢", "ШТАБ", "задача для ШТАБа"],
+  food: ["🍳", "Еда", "что купить или съел"], news: ["📰", "Новости", "вопрос по новости"], learn: ["🎓", "Учёба", "вопрос по уроку"],
+  streams: ["🎮", "Стримы", "стрим в сб в 20:00"], gym: ["💪", "Зал", "вес 62"], likes: ["🥗", "Продукты", "добавить продукт"]};
+let ctxOver = null;
+function ctxKey() { if (ctxOver) return ctxOver; const v = view() === "chat" ? "learn" : view(); return CTX[v] ? v : "main"; }
+const ownTid = () => !ctxOver && view() === "chat" && String(cur().arg || "").startsWith("u:") ? String(cur().arg).slice(2) : null;
+function dockCtx() {
+  const k = ctxKey(), [ic, n, ph] = CTX[k], b = $("#ctx");
+  if (b.dataset.k !== k) { b.dataset.k = k; b.textContent = `${ic} ${n}`; b.classList.remove("flip"); void b.offsetWidth; b.classList.add("flip"); }
+  const ot = D && ownTid() && ownTopics().find(x => x.id === ownTid());
+  $("#cmd").placeholder = ot ? `вопрос в «${ot.name}»` : ph; hint();
+}
+function ctxSheet() {
+  openSheet(`<h3>Куда отправить?</h3><div class="opts">${Object.entries(CTX).filter(([k]) => !["day", "likes"].includes(k)).map(([k, [ic, n]]) => `<button class="btn ${ctxKey() === k ? "on" : ""}" data-ctxk="${k}">${ic} ${n}</button>`).join("")}</div>
+   <p class="small faint" style="margin-top:10px">Обычно строка сама знает раздел: открыл «Деньги» — пишет в деньги. «Авто» сам понимает: «+100», «завтра выходной», «включи телевизор».</p>`);
+}
+const NUMR = "(\\d+(?:[.,]\\d+)?)";
+function pIncome(v) {
+  const m = v.match(new RegExp(`^\\+\\s*${NUMR}\\s*(?:лей|lei)?\\s*(.*)$`, "i"))
+    || v.match(new RegExp(`^(?:пришл[оаи]|подарил[аи]?|получил[аи]?|заработал[аи]?|вернул[аи]?|скинул[аи]?|дали)\\D{0,20}?${NUMR}\\s*(?:лей|lei)?\\s*(.*)$`, "i"));
+  if (!m) return null;
+  const sum = Math.round(parseFloat(m[1].replace(",", "."))), what = (m[2] || "").trim() || (/подар/i.test(v) ? "подарок" : "пришли деньги");
+  if (!(sum > 0)) return null;
+  return {ic: "💰", t: `Пришли деньги: +${sum}`, s: `${what} · сразу на руки`, run: () => { send({a: "income", sum: String(sum), text: what}); toast(`+${sum} — записываю ✓`); }};
+}
+function pSpend(v, loose) {
+  let m = v.match(/^(?:-|−|–)\s*(.+)$/) || v.match(/^(?:трата|потратил[аи]?|купил[аи]?|заплатил[аи]?)\s+(.+)$/i);
+  if (!m && loose && /\d/.test(v)) m = [v, v];
+  if (!m) return null;
+  return {ic: "💸", t: `Трата: ${m[1]}`, s: "в «Траты», ответ придёт пушем", run: () => { send({a: "spend", text: m[1]}); toast("Трата ушла ✓"); }};
+}
+function pTyan(v) {
+  const m = v.match(/^(?:тянем|потяну|потянем|можно)\D{0,14}(\d+)/i) || v.match(/^(\d+)\s*\?$/);
+  if (!m) return null;
+  const n = +m[1];
+  return {ic: "🤔", t: `Тянем ${n}?`, s: "проверю по деньгам на руках", run: () => { tyan = n; if (view() !== "money") push("money"); else render(); toast(tyanem(n).t); }};
+}
+const WDN = [["воскресен", 0], ["понедельн", 1], ["вторник", 2], ["сред", 3], ["четверг", 4], ["пятниц", 5], ["суббот", 6]], WDS = {вс: 0, пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6};
+const MONR = ["январ", "феврал", "март", "апрел", "ма[йя]", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"];
+const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function pDate(s) {
+  const t0 = dd(D.today.date), add = n => { const d = new Date(t0); d.setDate(d.getDate() + n); return isoD(d); };
+  if (/послезавтра/.test(s)) return add(2);
+  if (/завтра/.test(s)) return add(1);
+  if (/сегодня/.test(s)) return add(0);
+  let day = 0, mon = -1, m = s.match(/(?:^|\D)(\d{1,2})[.\/](\d{1,2})(?!\d)/);
+  if (m) { day = +m[1]; mon = +m[2] - 1; }
+  else MONR.some((r, i) => { const x = s.match(new RegExp(`(?:^|\\D)(\\d{1,2})\\s*${r}`)); if (x) { day = +x[1]; mon = i; } return x; });
+  if (day && mon >= 0) { const y = t0.getFullYear() + (mon < t0.getMonth() - 1 ? 1 : 0); return isoD(new Date(y, mon, day, 12)); }
+  for (const [w, n] of WDN) if (s.includes(w)) return add((n - t0.getDay() + 7) % 7 + (/следующ/.test(s) ? 7 : 0));
+  m = s.match(/(?:^|\s)(пн|вт|ср|чт|пт|сб|вс)(?=\s|$|[.,])/); if (m) return add((WDS[m[1]] - t0.getDay() + 7) % 7);
+  m = s.match(/(?:^|\s)(\d{1,2})(?:-?го|-?е)?(?=\s|$|[.,])/);
+  if (m && +m[1] >= 1 && +m[1] <= 31) { let d = new Date(t0.getFullYear(), t0.getMonth(), +m[1], 12); if (d < t0) d = new Date(t0.getFullYear(), t0.getMonth() + 1, +m[1], 12); return isoD(d); }
+  return null;
+}
+function pKind(s) {
+  if (/как обычно|обычн|сброс|верни/.test(s)) return "auto";
+  if (/не работаю|выходн|отдыха|свобод|отгул/.test(s)) return "off";
+  if (/полн/.test(s)) return "full";
+  if (/пол|половин|½/.test(s)) return "half";
+  if (/работаю|смен|выхожу|рабоч/.test(s)) return "full";
+  return null;
+}
+const KN = {full: "полная смена", half: "полсмены", off: "выходной", auto: "как обычно"};
+function pShift(v) {
+  const s = v.toLowerCase(), k = pKind(s), d = k && pDate(s);
+  if (!k || !d) return null;
+  const c = calData().find(x => x.d === d), t = `${dlong(d)}: ${KN[k]}`;
+  if (!c || d < D.today.date) return {ic: "📅", t, s: "этого дня нет в графике — уйдёт запиской", run: () => noteTo("sched", v)};
+  return {ic: "📅", t, s: "поменяю в графике — план и деньги пересчитаются", run: () => setShift(d, k)};
+}
+function pHome(v) {
+  const s = v.toLowerCase(), r = /спальн/.test(s) ? "s" : "g", rn = r === "s" ? "спальня" : "гостиная", tv = /телев|телик|тв(?![а-я])|tv|гостин|спальн/.test(s);
+  let a = null;
+  if (/кино|фильм|сериал|резк/.test(s)) a = ["scene.kino", "🎬 Кино: гостиная, HDrezka, звук 15"];
+  else if (/ухожу|выключи вс[её]|вс[её] выключ/.test(s)) a = ["scene.out", "🚪 Ухожу: всё выключить"];
+  else if (/экран|проектор/.test(s)) a = /верни|обратно|монитор|выключ/.test(s) ? ["scr.off", "🖥 Экран Mac — на мониторы"] : /проектор/.test(s) ? ["scr.p", "🖥 Экран Mac на проектор"] : [`scr.${r}`, `🖥 Экран Mac на ТВ: ${rn}`];
+  else if (/громче/.test(s)) a = [`tv.${r}.up`, `🔊 Громче: ${rn}`];
+  else if (/тише/.test(s)) a = [`tv.${r}.down`, `🔉 Тише: ${rn}`];
+  else if (/без звука|выключи звук|заглуши/.test(s)) a = [`tv.${r}.mute`, `🔇 Без звука: ${rn}`];
+  else if (/включи звук|верни звук/.test(s)) a = [`tv.${r}.unmute`, `🔈 Звук: ${rn}`];
+  else if (/ютуб|youtube/.test(s)) a = [`tv.${r}.youtube`, `▶️ YouTube: ${rn}`];
+  else if (/лайк|понравивш|мои видео/.test(s)) a = [`tv.${r}.liked`, `❤️ Мои видео: ${rn}`];
+  else if (/spotify|спотиф|музык/.test(s)) a = ["tv.g.spotify", "🎧 Spotify на гостиной"];
+  else if (/выкл/.test(s) && tv) a = [`tv.${r}.off`, `📺 Выключить: ${rn}`];
+  else if (/вкл/.test(s) && tv) a = [`tv.${r}.on`, `📺 Включить: ${rn}`];
+  if (!a) return null;
+  const [act, t] = a;
+  return {ic: "", t, s: "отправлю на Mac — телевизору нужно до 15 секунд", run: () => { if (act.startsWith("scene.") && !confirm(t + "?")) return; send({a: "home", do: act}); toast("Отправил на Mac ✓"); }};
+}
+function pWake(v) { return /^(я\s+)?(проснулся|встал)/i.test(v) ? {ic: "☀️", t: "Я проснулся", s: "день перестроится от этого времени", run: () => mark({a: "wake"}, "wake", new Date().toTimeString().slice(0, 5), "Доброе утро ☀️ День перестроится")} : null; }
+const NOTE_PRE = {day: "📋 День: ", money: "💰 Деньги: ", sched: "📅 График: ", home: "🏠 Дом: ", shtab: "🏢 ШТАБ: ", food: "🍳 Еда: ", news: "📰 Новости: ", learn: "🎓 Учёба: ", streams: "🎮 Стримы: ", gym: "💪 Зал: "};
+function noteTo(k, v) {
+  send({a: "note", text: (k === "gym" && /^вес/i.test(v) ? "" : NOTE_PRE[k] || "") + v});
+  toast(NOTE_PRE[k] ? `Записал в «${CTX[k][1]}» ✍️` : "Записал ✍️ Claude прочитает");
+}
+const PARSE = {main: [pIncome, v => pSpend(v), pTyan, pShift, pHome, pWake], money: [pIncome, pTyan, v => pSpend(v, true)], sched: [pShift], home: [pHome], day: [pWake]};
+function interpret(v) {
+  v = v.trim(); if (!v || !D) return null;
+  const k = ctxKey(), tid = ownTid();
+  if (tid) { const t = ownTopics().find(x => x.id === tid); if (t) return {ic: t.ic, t: `Вопрос в «${t.name}»`, s: "появится в чате — Claude прочитает", run: () => { learnOp({op: "msg", tid, text: v}); render(); cur().in.scrollTop = 1e6; toast("Записал ✓"); }}; }
+  if (k === "likes") return {ic: "➕", t: `Добавить «${v.slice(0, 40)}» в продукты`, s: "появится в списке «Добавил сам»", run: () => { send({a: "food", op: "add", item: v.slice(0, 40)}); toast("Добавлю ✓ Появится через минуту"); }};
+  for (const f of PARSE[k] || []) { const r = f(v); if (r) return r; }
+  const [ic, n] = CTX[k], gen = !NOTE_PRE[k];
+  return {ic: gen ? "✍️" : ic, t: gen ? "Записка для Claude" : `Записка в «${n}»`, s: k === "home" ? "команду не узнал — Claude прочитает" : k === "sched" ? "не вижу день и смену — уйдёт запиской" : "Claude прочитает и разнесёт", run: () => noteTo(k, v)};
+}
+function hint() {
+  const v = $("#cmd").value, el = $("#hint");
+  $("#dock").classList.toggle("typed", !!v.trim());
+  if (rec) return;
+  const r = interpret(v);
+  if (!r) return el.classList.remove("on");
+  el.innerHTML = `${r.ic ? r.ic + " " : ""}${h(r.t)}<small>${h(r.s)}</small>`; el.classList.add("on");
+}
+function setShift(d, k) {
+  const p = store("den2-sh", {}); p[d] = {k, ts: Date.now()}; put("den2-sh", p);
+  send({a: "shift", date: d, kind: k}); closeSheet(); render();
+  toast({full: "Ставлю смену ✓", half: "Ставлю полсмены ✓", off: "Ставлю выходной ✓", auto: "Возвращаю как обычно ✓"}[k]);
+}
+
+// голос: распознавание речи iPhone прямо в строке; нет доступа — подсказка про микрофон на клавиатуре
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen() {
+  if (rec) { rec.stop(); return; }
+  if (!SR) return dictate();
+  const i = $("#cmd"), base = i.value.trim(), el = $("#hint"), [ic, n] = CTX[ctxKey()];
+  try { rec = new SR(); } catch (e) { return dictate(); }
+  rec.lang = "ru-RU"; rec.interimResults = true; rec.continuous = false;
+  $("#dock").classList.add("rec"); haptic();
+  el.innerHTML = `🎙 Слушаю…<small>${ic} уйдёт в «${n}» — нажми ещё раз, чтобы остановить</small>`; el.classList.add("on");
+  rec.onresult = e => { let s = ""; for (const r of e.results) s += r[0].transcript; i.value = (base ? base + " " : "") + s.trim(); $("#dock").classList.toggle("typed", !!i.value.trim()); el.innerHTML = `🎙 ${h(i.value)}<small>${ic} уйдёт в «${n}»</small>`; };
+  rec.onerror = e => { if (/not-allowed|service-not-allowed/.test(e.error)) dictate(true); else if (e.error === "no-speech") toast("Ничего не услышал — попробуй ещё"); else if (e.error !== "aborted") toast("Голос не сработал — нажми 🎙 на клавиатуре"); };
+  rec.onend = () => { rec = null; $("#dock").classList.remove("rec"); hint(); if ($("#cmd").value.trim()) haptic(); };
+  try { rec.start(); } catch (e) { rec = null; $("#dock").classList.remove("rec"); dictate(); }
+}
+function dictate(denied) { $("#cmd").focus(); toast(denied ? "Нет доступа к микрофону — нажми 🎙 на клавиатуре" : "Нажми 🎙 на клавиатуре — диктовка iPhone"); }
+
+// клавиатура iPhone: строка садится прямо на неё (09.12). В приложении с иконки iOS 26 сам укорачивает окно —
+// тогда сдвиг не нужен, хватает «прижать к низу»; в Safari окно не меняется — поднимаем на высоту клавиатуры.
+const SA = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+function fullH() {   // высота экрана для приложения с иконки: окно после клавиатуры бывает короче экрана
+  const r = document.documentElement.style;
+  if (SA && innerWidth < innerHeight && screen.height >= innerHeight && screen.height - innerHeight < 140 && !kbOpen()) r.setProperty("--H", screen.height + "px");
+  else if (!SA) r.removeProperty("--H");
+}
+const kbOpen = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName); };
+function kbFix() {
+  const vv = window.visualViewport, d = $("#dock"), on = kbOpen();
+  const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+  d.classList.toggle("kb", on && $("#cmd") === document.activeElement);
+  d.style.transform = on && kb > 80 ? `translateY(${-kb}px)` : "";
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", kbFix); visualViewport.addEventListener("scroll", kbFix); }
+addEventListener("focusin", kbFix);
+addEventListener("focusout", () => setTimeout(() => { kbFix(); if (!kbOpen()) { scrollTo(0, 0); fullH(); } }, 80));
+addEventListener("resize", () => { if (!kbOpen()) fullH(); });
+fullH();
+
+/* ─────────── мелочи: подпись, тост, листы ─────────── */
+function nav(title, right) { return `<div class="nav"><button class="back glass" data-back aria-label="Назад"><svg><use href="#i-back"/></svg></button><h2>${title}</h2>${right || ""}</div>`; }
+const macOld = () => !!D?.built && Date.now() - Date.parse(D.built) > 3 * 36e5;
+function stamp() {
+  const b = D.built ? new Date(D.built) : null, q = store(OUT, []).length, old = macOld();
+  const w = b ? (old ? `${b.getDate()}.${String(b.getMonth() + 1).padStart(2, "0")} ` : "") + b.toTimeString().slice(0, 5) : "";
+  return `<div class="stamp">${old ? (navigator.onLine ? "📴 Mac не на связи с " : "📴 Нет интернета · данные с Mac на ") + w + " — план из запаса на неделю, отметки уйдут сами" : b ? "данные с Mac на " + w : ""}${q ? ` · ждут отправки: ${q}` : ""}</div>`;
+}
+let tt;
+function toast(s) { const el = $("#toast"); el.textContent = s; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2600); }
+function lockScreen(msg) { $("#lock").classList.add("on"); if (msg) $("#lock p").textContent = msg; }
+function openSheet(html) { const s = $("#sheet"); s.innerHTML = `<div class="grab"></div>` + html; s.scrollTop = 0; s.classList.add("on"); $("#shade").classList.add("on"); haptic(); }
+function closeSheet() { $("#sheet").classList.remove("on"); $("#shade").classList.remove("on"); }
+// лист снизу можно смахнуть вниз
+let SG = null;
+$("#sheet").addEventListener("touchstart", e => { SG = $("#sheet").scrollTop <= 0 && !e.target.closest("input") ? {y: e.touches[0].clientY, t: performance.now(), dy: 0} : null; }, {passive: true});
+$("#sheet").addEventListener("touchmove", e => {
+  if (!SG) return;
+  const dy = e.touches[0].clientY - SG.y;
+  if (!SG.on && dy <= 4) { if (dy < -4) SG = null; return; }
+  SG.on = true; e.preventDefault(); SG.dy = Math.max(0, dy);
+  const s = $("#sheet"); s.classList.add("drag"); s.style.transform = `translateY(${SG.dy}px)`;
+}, {passive: false});
+$("#sheet").addEventListener("touchend", () => {
+  if (!SG?.on) { SG = null; return; }
+  const s = $("#sheet"), v = SG.dy / Math.max(1, performance.now() - SG.t);
+  s.classList.remove("drag"); s.style.transform = ""; if (SG.dy > 110 || v > .5) closeSheet(); SG = null;
+});
+
+/* ─────────── нажатия ─────────── */
+document.addEventListener("click", e => {
+  const el = e.target.closest("button, .shade");
+  if (!el) return;
+  if (el.id === "shade" || el.dataset.close !== undefined) return closeSheet();
+  if (el.id === "keyok") {
+    const m = ($("#keyin").value || "").match(/([A-Za-z0-9_-]{43})/);
+    if (!m) return toast("Не вижу ключа в ссылке");
+    localStorage.setItem(LS, m[1]); K = m[1]; $("#lock").classList.remove("on"); localStorage.removeItem(BLOB); return load(true);
+  }
+  if (el.id === "ctx") return ctxSheet();
+  if (el.id === "mic") return listen();
+  if (!D) return;
+  if (el.dataset.back !== undefined) return pop();
+  if (el.dataset.go) { if (el.dataset.go === "bell") bellTab = el.dataset.tab || "all"; return push(el.dataset.go, el.dataset.arg); }
+  if (el.dataset.ctxk) { ctxOver = el.dataset.ctxk === (CTX[view()] ? view() : "main") ? null : el.dataset.ctxk; closeSheet(); dockCtx(); return $("#cmd").focus(); }
+  if (el.dataset.ex !== undefined) { el.closest(".news").classList.toggle("open"); return haptic(); }
+  if (el.dataset.ntab) { newsTab = el.dataset.ntab; render(); cur().in.scrollTop = 0; return haptic(); }
+  if (el.dataset.reply) return openSheet(`<h3>Ответ для ШТАБа</h3><p style="margin-top:6px">${h(el.dataset.reply)}</p><form id="repf" data-q="${h(el.dataset.reply)}" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><input class="inp" id="repin" placeholder="Ответ" autocomplete="off"><button class="btn pri">Отправить</button></form>`);
+  if (el.dataset.shop) {
+    const x = (D.feeds?.food?.buy || [])[+el.dataset.shop]?.what, all = store("den2-shop", {}), wk = weekKey(), got = all[wk] || [];
+    if (x == null) return;
+    all[wk] = got.includes(x) ? got.filter(y => y !== x) : [...got, x];
+    for (const k of Object.keys(all).sort().slice(0, -4)) delete all[k];
+    put("den2-shop", all); render(); haptic(); return bump(`[data-shop="${el.dataset.shop}"] .chk`);
+  }
+  if (el.dataset.face) {
+    const [k, i] = el.dataset.face.split(":"), all = store("den2-face", {}), d = D.today.date, fd = all[d] || {am: [], pm: []}, n = +i;
+    fd[k] = fd[k].includes(n) ? fd[k].filter(y => y !== n) : [...fd[k], n]; all[d] = fd;
+    for (const x of Object.keys(all).sort().slice(0, -60)) delete all[x];
+    put("den2-face", all); render(); haptic(); bump(`[data-face="${el.dataset.face}"] .chk`);
+    if (k === "am" && fd.am.length === (D.feeds?.body?.am || []).length) toast("Утро сделано 🔥 Серия +1");
+    return;
+  }
+  if (el.dataset.soon) return toast(el.dataset.soon);
+  if (el.dataset.push !== undefined) return enablePush();
+  if (el.dataset.lnew !== undefined) return learnSheet();
+  if (el.dataset.lmng) return learnSheet(el.dataset.lmng);
+  if (el.dataset.devnew !== undefined) return devSheet();
+  if (el.dataset.geohow !== undefined) return geoSheet();
+  if (el.dataset.geocopy !== undefined) {
+    const u = geoUrl();
+    if (!u) { padPrep(); return toast("Секунду — ключ ещё считается, нажми ещё раз"); }
+    haptic();
+    return navigator.clipboard.writeText(u).then(() => toast("Ссылка скопирована ✓ Вставь её в «Команды»"), () => openSheet(`<h3>Ссылка</h3><p class="small muted" style="margin:6px 0">Выдели и скопируй:</p><input class="inp" value="${h(u)}" readonly onfocus="this.select()">`));
+  }
+  if (el.dataset.devt) { const f = $("#devf"); f.dataset.ic = el.dataset.devt; f.querySelectorAll("[data-devt]").forEach(b => b.classList.toggle("on", b === el)); return haptic(); }
+  if (el.dataset.lic) { const f = $("#lef"); f.dataset.ic = el.dataset.lic; f.querySelectorAll("[data-lic]").forEach(b => b.classList.toggle("on", b === el)); return haptic(); }
+  if (el.dataset.lpause) { const t = ownTopics().find(x => x.id === el.dataset.lpause); if (!t) return; learnOp({op: "pause", tid: t.id, on: !t.paused}); closeSheet(); render(); return toast(t.paused ? "Обучалка снова идёт ▶️" : "На паузе ⏸"); }
+  if (el.dataset.ldel) {
+    const t = ownTopics().find(x => x.id === el.dataset.ldel); if (!t || !confirm(`Удалить обучалку «${t.name}»? Вопросы в ней тоже удалятся.`)) return;
+    learnOp({op: "del", tid: t.id}); closeSheet(); if (view() === "chat") pop(); else render(); return toast("Обучалка удалена");
+  }
+  if (el.dataset.like) return likeTap(el);
+  if (el.dataset.lf) { likeF = el.dataset.lf; render(); return haptic(); }
+  if (el.dataset.pad !== undefined) return padOpen();
+  if (el.dataset.scnew !== undefined) return sceneSheet();
+  if (el.dataset.scedit) return sceneSheet(el.dataset.scedit);
+  if (el.dataset.sctog !== undefined) { scEdit = !scEdit; render(); return haptic(); }
+  if (el.dataset.scic) { scDraft.ic = el.dataset.scic; el.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === el)); return haptic(); }
+  if (el.dataset.stadd) { if (scDraft.steps.length >= 12) return toast("Не больше 12 шагов"); scDraft.steps.push(el.dataset.stadd); drawSteps(); haptic(); $("#steps").lastElementChild?.classList.add("pop"); return; }
+  if (el.dataset.strm) { scDraft.steps.splice(+el.dataset.strm, 1); drawSteps(); return haptic(); }
+  if (el.dataset.scdel) {
+    const x = userScenes().find(y => y.sid === el.dataset.scdel); if (!x || !confirm(`Удалить сценарий «${x.name}»?`)) return;
+    pendAdd("den2-scp", {op: "del", sid: x.sid}); send({a: "scene", op: "del", sid: x.sid}); closeSheet(); render(); return toast("Сценарий удалён");
+  }
+  if (el.dataset.home) {
+    if (el.dataset.confirm && !confirm(el.dataset.confirm)) return;
+    send({a: "home", do: el.dataset.home}); closeSheet(); haptic();
+    return toast(el.dataset.home.startsWith("user.") ? "Запускаю сценарий ✓" : "Отправил на Mac ✓ Телевизору нужно до 15 секунд");
+  }
+  if (el.dataset.remote) { remote = el.dataset.remote; return render(); }
+  if (el.dataset.mon) return monthStep(+el.dataset.mon);
+  if (el.dataset.mj) return monthStep(+el.dataset.mj - monthOff);
+  if (el.dataset.day) { if (el.dataset.day < D.today.date) return toast("Прошедший день не меняем"); return daySheet(el.dataset.day); }
+  if (el.dataset.shift) return setShift(el.dataset.d, el.dataset.shift);
+  if (el.dataset.btab) { bellTab = el.dataset.btab; render(); return haptic(); }
+  if (el.dataset.dec) {
+    const d = decisions().find(x => x.id === el.dataset.dec); if (!d) return;
+    const sr = (D.streams || []).find(x => sKey(x) === d.id), v = el.dataset.v;
+    if (sr) send({a: "stream", dates: sr.dates, v});   // 09.12: сразу в график стримов, без Claude
+    else send({a: "note", text: `${d.text.replace(/ Ставим\?$/, "")} — ${v}`});
+    const dn = store(DONE, {}); dn[d.id] = {v, ts: Date.now()}; put(DONE, dn); render(); haptic();
+    return toast(sr ? (v === "да" ? "Стрим в графике ✓" : "Убрал из графика ✓") : `Ответ «${v}» ушёл ✓`);
+  }
+  if (el.dataset.sfix) {   // ✏️ исправить трату (10.12, схема для денег)
+    const x = (D.feeds?.spend?.last || []).find(y => String(y.id) === el.dataset.sfix); if (!x) return;
+    const pre = (x.day !== D.today.date ? x.day.slice(8, 10) + "." + x.day.slice(5, 7) + " " : "") + (x.what || x.cat) + " " + x.sum;
+    return openSheet(`<h3>✏️ Исправить трату</h3><p class="small muted" style="margin-top:4px">${dmy(x.day)} · ${h(x.cat)} · ${num(x.sum)}${x.what ? " · " + h(x.what) : ""}</p><form id="sfixf" data-sid="${x.id}" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><input class="inp" id="sfixin" value="${h(pre)}" autocomplete="off"><button class="btn pri">Записать как надо</button><button type="button" class="btn" data-sdel="${x.id}">🗑 Удалить трату</button></form>`);
+  }
+  if (el.dataset.sdel) { send({a: "spend_del", sid: +el.dataset.sdel}); closeSheet(); haptic(); return toast("Трату убираю ✓"); }
+  if (el.dataset.qok) {   // «✓ Сделано» — без текста, пропадает везде
+    const d = decisions().find(x => x.id === el.dataset.qok); if (!d) return;
+    send({a: "answer", qid: d.q.id, q: d.text, topic: d.src, text: "✓ сделано (кнопка)"});
+    const dn = store(DONE, {}); dn[d.id] = Date.now(); put(DONE, dn); render(); haptic(); return toast("Убрал ✓");
+  }
+  if (el.dataset.ans !== undefined) {
+    const d = decisions().find(x => x.id === el.dataset.ans); if (!d) return;
+    return openSheet(`<h3>${h(d.src)}</h3><p style="margin-top:6px">${h(d.text)}</p><form id="ansf" data-id="${h(d.id)}" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><input class="inp" id="ansin" placeholder="Ответ" autocomplete="off"><button class="btn pri">Отправить</button></form>`);
+  }
+  if (el.dataset.sheet === "income") return openSheet(`<h3>＋ Пришли деньги</h3><form id="incf" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><input class="inp" id="incsum" inputmode="decimal" placeholder="Сколько, лей"><input class="inp" id="incwhat" placeholder="Откуда: подарок, подработка…" autocomplete="off"><button class="btn pri">Записать</button></form><p class="small faint" style="margin-top:8px">Деньги на руках и линия пересчитаются сами.</p>`);
+  if (el.dataset.sheet === "spend") return openSheet(`<h3>− Трата</h3><form id="spf" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><input class="inp" id="spin" placeholder="Например: стики 21 или кофе 15" autocomplete="off"><button class="btn pri">Записать</button><label class="btn" style="text-align:center;cursor:pointer">📷 Фото чека<input type="file" accept="image/*" id="rcpt" hidden></label><div class="small faint">Можно написать в строке, что это, — уйдёт вместе с фото</div></form><p class="small faint" style="margin-top:8px">Уйдёт в «Траты», ответ придёт пушем.</p>`);
+  if (el.dataset.sheet === "music") return openSheet(`<h3>🎵 Музыка на гостиной</h3><div class="opts"><button class="btn" data-home="tv.g.spotify">🎧 Spotify<br><span class="small" style="opacity:.75">любимые треки</span></button><button class="btn" data-home="tv.g.liked">❤️ YouTube<br><span class="small" style="opacity:.75">понравившиеся</span></button></div>`);
+  if (el.dataset.wake !== undefined) return mark({a: "wake"}, "wake", new Date().toTimeString().slice(0, 5), "Доброе утро ☀️ День перестроится");
+  if (el.dataset.goal !== undefined) { const i = +el.dataset.goal, on = !goals()[i].done; mark({a: "goal", i, on}, "g:" + i, on, on ? "Цель выполнена 🎯" : "Снял отметку"); haptic(); return bump(`[data-goal="${i}"] .chk`); }
+  if (el.dataset.mode) return mark({a: "mode", v: el.dataset.mode}, "mode", el.dataset.mode, {full: "Обычный день 🟢", light: "Лёгкий день 🟡", min: "Минимум 🔴 — этого достаточно"}[el.dataset.mode]);
+  if (el.dataset.b) { const act = el.dataset.act; return mark({a: "block", b: el.dataset.b, act}, "b:" + el.dataset.b, act, act === "done" ? "Готово ✓" : act === "skip" ? "Пропустили, идём дальше" : "Вернул"); }
+});
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === "cmdf") { const i = $("#cmd"), r = interpret(i.value); if (!r) return dictate(); haptic(); r.run(); i.value = ""; hint(); i.blur(); return; }
+  if (f.id === "repf") {
+    const q = f.dataset.q, v = $("#repin").value.trim(); if (!v) return;
+    send({a: "note", text: `🏢 ШТАБ: ${q} → ${v}`}); const dn = store(DONE, {}); dn["r:" + q] = Date.now(); put(DONE, dn);
+    closeSheet(); render(); return toast("Ответ ушёл в ШТАБ ✓");
+  }
+  if (f.id === "devf") {
+    const name = $("#devname").value.trim();
+    if (!name) return toast("Напиши, что это за устройство");
+    const d = {ic: f.dataset.ic || "🧩", name, room: $("#devroom").value.trim(), want: $("#devwant").value.trim()};
+    send({a: "dev", ...d}); closeSheet();
+    D.home = {...(D.home || {}), devreq: [...(D.home?.devreq || []), {...d, st: "wait"}]}; render();
+    return toast("Записал ✓ Подключу и напишу");
+  }
+  if (f.id === "lef") {
+    const name = $("#lename").value.trim(), goal = $("#legoal").value.trim(), ic = f.dataset.ic || "📚";
+    if (!name) return toast("Напиши название");
+    if (f.dataset.tid) { learnOp({op: "edit", tid: f.dataset.tid, ic, name, goal}); closeSheet(); render(); return toast("Сохранил ✓"); }
+    const tid = "t" + Date.now().toString(36);
+    learnOp({op: "add", tid, ic, name, goal}); closeSheet(); render(); toast(`Обучалка «${name}» создана ✓`);
+    return setTimeout(() => push("chat", "u:" + tid), 380);
+  }
+  if (f.id === "scf") {
+    const name = $("#scname").value.trim();
+    if (!name) return toast("Напиши название");
+    if (!scDraft.steps.length) return toast("Добавь хотя бы один шаг");
+    const sid = scDraft.sid || "s" + Date.now().toString(36), o = {op: "save", sid, ic: scDraft.ic, name, steps: [...scDraft.steps]};
+    pendAdd("den2-scp", o); send({a: "scene", ...o}); closeSheet(); scEdit = false; render();
+    return toast(`Сценарий «${name}» сохранён ✓`);
+  }
+  if (f.id === "tyf") { const v = parseFloat(($("#tyin").value || "").replace(",", ".")); if (!(v > 0)) return toast("Напиши сумму"); tyan = Math.round(v); $("#tyin").blur(); return render(); }
+  if (f.id === "incf") {
+    const s = parseFloat(($("#incsum").value || "").replace(",", ".")); if (!(s > 0)) return toast("Напиши сумму");
+    send({a: "income", sum: String(Math.round(s)), text: $("#incwhat").value.trim() || "пришли деньги"}); closeSheet(); return toast(`+${Math.round(s)} — записываю ✓`);
+  }
+  if (f.id === "sfixf") { const v = $("#sfixin").value.trim(); if (!v) return; send({a: "spend_del", sid: +f.dataset.sid}); send({a: "spend", text: v}); closeSheet(); return toast("Исправляю ✓ ответ придёт пушем"); }
+  if (f.id === "spf") { const v = $("#spin").value.trim(); if (!v) return; send({a: "spend", text: v}); closeSheet(); return toast("Трата ушла ✓"); }
+  if (f.id === "ansf") {
+    const d = decisions().find(x => x.id === f.dataset.id), v = $("#ansin").value.trim(); if (!d || !v) return;
+    send({a: "answer", qid: d.q.id, q: d.text, topic: d.src, text: v});
+    const dn = store(DONE, {}); dn[d.id] = Date.now(); put(DONE, dn); closeSheet(); render(); return toast("Ответ ушёл ✓ Claude прочитает");
+  }
+});
+
+/* свежие данные: при открытии, раз в минуту, после нажатия — чаще */
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); flush(); } else likesFlush(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.go && D) { goTab(e.data.go); load(); } });
+setInterval(() => { if (!document.hidden) load(); }, 60e3);
+setInterval(() => { if (!document.hidden && Date.now() < followUntil) load(); }, 20e3);
+setInterval(() => { if (!document.hidden && D && view() === "main" && !navBusy) render(); }, 60e3);
+$("#cmd").addEventListener("input", hint);   // «через N мин» идёт
+boot();
+</script>
+</body>
+</html>

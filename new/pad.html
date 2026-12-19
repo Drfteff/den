@@ -1,0 +1,181 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000"><title>Тачпад</title>
+<style>
+:root{--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;background:#000;color:#F0F4FC;font:500 16px/1.3 -apple-system,system-ui,sans-serif;overscroll-behavior:none;touch-action:none}
+body{display:flex;flex-direction:column;gap:10px;padding:calc(var(--st) + 10px) 12px calc(var(--sb) + 12px);background:radial-gradient(70% 30% at 50% 0%,rgba(155,92,255,.25),transparent 70%),#000}
+.top{display:flex;gap:8px;align-items:center}
+.seg{flex:1;display:flex;background:rgba(255,255,255,.07);border-radius:13px;padding:3px}
+.seg button{flex:1;padding:9px 0;border-radius:10px;font-weight:650;font-size:14.5px;color:rgba(235,240,250,.6)}
+.seg button.on{background:linear-gradient(135deg,#6C8CFF,#9B5CFF);color:#fff}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.kbb{width:46px;height:42px;border-radius:13px;background:rgba(255,255,255,.08);font-size:20px;flex:none}
+.kbb.on{background:linear-gradient(135deg,#3BE7FF,#9B5CFF)}
+.bk{position:relative;width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.08);font-size:30px;line-height:38px;flex:none}
+.dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:4px;background:#555;transition:background .3s}
+.dot.ok{background:#3DDC97;box-shadow:0 0 10px #3DDC97}.dot.off{background:#FF4D5E}
+#pad{flex:1;border-radius:26px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);position:relative;overflow:hidden;
+ background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:22px 22px}
+#pad p{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:13.5px;color:rgba(235,240,250,.42);padding:0 12px}
+#touch{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:32px;background:radial-gradient(rgba(155,92,255,.5),transparent 70%);opacity:0;transition:opacity .2s;pointer-events:none}
+#msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.6);font-size:16px;text-align:center;padding:20px;line-height:1.4}
+#msg.on{display:flex}
+#warn{display:none;position:absolute;left:8px;right:8px;top:8px;padding:8px 10px;border-radius:10px;background:rgba(120,60,0,.85);font-size:12px;line-height:1.35;pointer-events:none}
+#warn.on{display:block}
+#warn.act{pointer-events:auto}
+#warn .wd{opacity:.7;margin-top:3px;font-size:11px}
+#warn .ih{display:block;margin-top:8px;padding:9px 12px;border-radius:9px;background:rgba(255,255,255,.2);font-weight:650;font-size:13.5px}
+#note{position:absolute;left:12px;right:12px;top:12px;padding:10px 12px;border-radius:14px;background:rgba(20,20,28,.92);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+#note.on{opacity:1}
+.big{padding:13px 22px;border-radius:15px;background:linear-gradient(135deg,#3BE7FF,#9B5CFF);color:#000;font-weight:700}
+#kb{display:none;gap:8px}#kb.on{display:flex}
+#kbi{flex:1;height:48px;border-radius:14px;border:1px solid rgba(59,231,255,.4);background:rgba(255,255,255,.08);color:#fff;font:500 17px -apple-system,system-ui;padding:0 14px;-webkit-user-select:text;user-select:text;outline:none}
+#kb button{width:54px;border-radius:14px;background:rgba(255,255,255,.1);font-size:18px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keys button{height:54px;border-radius:16px;background:rgba(255,255,255,.08);font-size:20px;font-weight:600;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background-color .2s}
+.keys button small{display:block;font-size:11.5px;color:rgba(235,240,250,.6);font-weight:600}
+.keys button:active{transform:scale(.9);background:rgba(255,255,255,.16);transition-duration:.08s}
+.keys .ok{background:linear-gradient(135deg,#3BE7FF,#9B5CFF);color:#000}
+.ra{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#EBF0FA;font-size:15.5px;font-weight:600;text-decoration:none}
+.ra:active{background:rgba(255,255,255,.14)}
+</style></head><body>
+<div class="top"><button class="bk" id="bk" aria-label="Выйти в «День»">‹<span class="dot" id="dot"></span></button><div class="seg"><button data-tv="g">Гостиная</button><button data-tv="s">Спальня</button><button data-tv="m">💻 Mac</button></div>
+ <button class="kbb" id="kbo" aria-label="Клавиатура">⌨️</button></div>
+<form id="kb"><input id="kbi" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Печатай — текст идёт на экран"><button type="button" data-k="bs">⌫</button><button type="button" id="kbx">✕</button></form>
+<div id="pad"><span id="touch"></span><div id="note"></div><p id="hint"></p>
+ <div id="warn"></div><div id="msg"><div id="mt">Подключаюсь…</div><button class="big" id="on" style="display:none">Включить телевизор</button></div></div>
+<div class="keys" id="keys"></div>
+<a class="ra" href="https://remotedesktop.google.com/access" target="_blank" rel="noopener">🖥 Mac или Windows — удалённый доступ</a>
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
+const OFF = location.protocol === "https:";   // копия в «Дне» (10.12): дома — сразу на Mac, не дома — та же картинка и строка сверху
+// выход назад в «День» (10.12: владелец не мог выйти из тачпада)
+$("#bk").onclick = () => {
+  const b = Q.get("b") || "";
+  location.href = OFF ? "./" : /^https:\/\/drfteff\.github\.io\//.test(b) ? b : "https://drfteff.github.io/den/";
+};
+let tv = ["g", "s", "m"].includes(Q.get("tv")) ? Q.get("tv") : "g", W = null, st = "", acc = [0, 0], sacc = 0, raf = 0, sent = "";
+const K_TV = [["BACK", "↩", "Назад"], ["UP", "↑"], ["HOME", "⌂", "Домой"], [1, "🔊"], ["LEFT", "←"], ["ENTER", "OK", "", "ok"], ["RIGHT", "→"], [-1, "🔉"],
+  ["EXIT", "✕", "Выйти"], ["DOWN", "↓"], ["PLAY", "⏯", "Пуск"], ["MUTE", "🔇"]];
+const K_MAC = [["BACK", "⎋", "Esc"], ["UP", "↑"], ["SPACE", "␣", "Пробел"], [1, "🔊"], ["LEFT", "←"], ["ENTER", "⏎", "Enter", "ok"], ["RIGHT", "→"], [-1, "🔉"],
+  ["TAB", "⇥", "Tab"], ["DOWN", "↓"], ["BS", "⌫", "Стереть"], ["RC", "◩", "Правая"]];
+function keys() {
+  $("#keys").innerHTML = (tv === "m" ? K_MAC : K_TV).map(([b, ic, sm, c]) => typeof b === "number"
+    ? `<button data-v="${b}">${ic}</button>` : `<button data-b="${b}" class="${c || ""}">${ic}${sm ? `<small>${sm}</small>` : ""}</button>`).join("");
+  $("#hint").textContent = tv === "m" ? "Палец — курсор · касание — нажать · два пальца — прокрутка · касание двумя — правая кнопка"
+    : "Палец — курсор · касание — нажать · два пальца — прокрутка";
+}
+const seg = () => { document.querySelectorAll("[data-tv]").forEach(b => b.classList.toggle("on", b.dataset.tv === tv)); keys(); };
+const TXT = {off: "Телевизор выключен или не в сети", waking: "Включаю… до 20 секунд",
+  noaccess: "Mac пока не даёт управлять: Системные настройки → Защита и безопасность → Конфиденциальность → Универсальный доступ → галочка у «macpad». Строка уйдёт сама.",
+  nohelper: "Помощник на Mac не запущен — скажи Claude",
+  nohome: "Нет связи с домом — подключись к домашнему Wi‑Fi. Тачпад заработает сам.",
+  relay: "Телефон прячет свой адрес (Частный узел iCloud), поэтому сам не видит, что ты дома. Дома — жми кнопку."};
+// адреса «Частного узла iCloud» (Akamai, Cloudflare, Fastly) или разные адреса у разных сервисов — значит, адрес спрятан
+const relay = () => seen.some(x => /^(172\.2(2[4-9]|3\d)\.|104\.28\.|146\.75\.|2a09:bac[0-7]:|2a02:26f7:)/i.test(x))
+  || new Set(seen.filter(x => x.includes("."))).size > 1;
+function show(s) {
+  st = s; $("#dot").className = "dot " + (s === "ok" ? "ok" : s && s !== "waking" ? "off" : "");
+  const soft = (tv === "m" && (s === "noaccess" || s === "nohelper")) || s === "nohome";   // не закрывать тачпад, только строка сверху (10.12)
+  $("#msg").classList.toggle("on", s !== "ok" && !soft);
+  $("#mt").textContent = TXT[s] || "Подключаюсь…";
+  const rl = s === "nohome" && relay();
+  $("#warn").textContent = soft ? TXT[rl ? "relay" : s] : ""; $("#warn").classList.toggle("on", soft);
+  if (s === "nohome" && Q.get("h")) {   // проверка может ошибаться — даём открыть вручную (10.12)
+    const ips = seen.map(x => x.split(/[.:]/).slice(0, 2).join(".") + ".…").join(", ");
+    const why = rl ? "Чтобы дома открывалось само (один раз): Настройки → Wi‑Fi → ⓘ у домашней сети → выключи «Ограничить трекинг IP-адреса»."
+      : ips ? "Телефон виден как " + ips : "Адрес телефона не проверился";
+    $("#warn").insertAdjacentHTML("beforeend", `<div class="wd">${why}</div><button class="ih" id="ihome">🏠 Я дома — открыть тачпад</button>`);
+  }
+  $("#warn").classList.toggle("act", s === "nohome");
+  $("#on").style.display = s === "off" ? "" : "none";
+}
+let nt = 0;
+function note(t) { $("#note").textContent = t; $("#note").classList.add("on"); clearTimeout(nt); nt = setTimeout(() => $("#note").classList.remove("on"), 3500); }
+// дома ли телефон (10.12): внешний адрес телефона против отпечатка адреса дома с Mac. Спрашиваем сразу
+// несколько сервисов: iPhone прячет адрес от «трекеров» (ipify — из их числа), и один сервис врёт.
+const ECHO = [["https://www.cloudflare.com/cdn-cgi/trace", t => (t.match(/^ip=(.+)$/m) || [])[1]],
+  ["https://checkip.amazonaws.com", t => t], ["https://ipv4.icanhazip.com", t => t], ["https://api.ipify.org", t => t]];
+let seen = [];
+const goMac = () => location.replace(`${Q.get("h")}/pad?t=${Q.get("t")}&tv=${tv}&b=${encodeURIComponent(new URL("./", location.href).href)}`);
+async function mark(ip) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + Q.get("t"))));
+  return [...d].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+async function homeCheck() {
+  if (!Q.get("ih")) return Q.get("h") ? goMac() : show("nohome");
+  const one = async ([u, f]) => {
+    const c = new AbortController(); setTimeout(() => c.abort(), 5000);
+    return (f(await (await fetch(u, {signal: c.signal, cache: "no-store"})).text()) || "").trim();
+  };
+  const rs = await Promise.allSettled(ECHO.map(one));
+  seen = [...new Set(rs.filter(r => r.status === "fulfilled" && /^[0-9a-f.:]+$/i.test(r.value)).map(r => r.value))];
+  for (const ip of seen) if (await mark(ip) === Q.get("ih")) return goMac();
+  show("nohome"); clearTimeout(homeCheck.t); homeCheck.t = setTimeout(homeCheck, 8000);
+}
+function connect() {
+  if (OFF) { show(""); return homeCheck(); }
+  show("");
+  W = new WebSocket(`ws://${location.host}/ws?t=${Q.get("t")}&tv=${tv}`);
+  W.onmessage = e => { const d = JSON.parse(e.data); if (d.st) show(d.st); if (d.note) note(d.note); };
+  W.onclose = () => { show(""); setTimeout(connect, 1500); };
+}
+const send = o => { if (W && W.readyState === 1) W.send(JSON.stringify(o)); };
+function tick() { raf = 0; if (acc[0] || acc[1]) { send({m: [Math.round(acc[0]), Math.round(acc[1])]}); acc = [0, 0]; } if (Math.abs(sacc) >= 1) { send({s: Math.round(sacc)}); sacc = 0; } }
+const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+const buzz = () => { try { navigator.vibrate?.(6); } catch (e) {} };
+let T = null;
+const pad = $("#pad");
+pad.addEventListener("touchstart", e => {
+  if (e.target.closest("#warn button, #msg button")) return;   // кнопки на тачпаде нажимаются как кнопки
+  e.preventDefault(); $("#kbi").blur(); const t = e.touches[0];
+  if (T && e.touches.length > 1) { T.two = true; T.fingers = 2; return; }
+  T = {x: t.clientX, y: t.clientY, lx: t.clientX, ly: t.clientY, t0: performance.now(), moved: 0, two: e.touches.length > 1, fingers: e.touches.length, smoved: 0};
+  const r = pad.getBoundingClientRect(); $("#touch").style.left = t.clientX - r.left + "px"; $("#touch").style.top = t.clientY - r.top + "px"; $("#touch").style.opacity = 1;
+}, {passive: false});
+pad.addEventListener("touchmove", e => {
+  e.preventDefault(); if (!T) return;
+  const t = e.touches[0];
+  if (e.touches.length > 1) { T.two = true; const y = (t.clientY + e.touches[1].clientY) / 2; if (T.my != null) { sacc += (y - T.my) / 4; T.smoved += Math.abs(y - T.my); } T.my = y; kick(); return; }
+  const dx = t.clientX - T.lx, dy = t.clientY - T.ly, sp = Math.hypot(dx, dy), k = 1.4 + Math.min(2.4, sp / 9);   // быстрее палец — дальше курсор
+  acc[0] += dx * k; acc[1] += dy * k; T.lx = t.clientX; T.ly = t.clientY; T.moved += sp; kick();
+  const r = pad.getBoundingClientRect(); $("#touch").style.left = t.clientX - r.left + "px"; $("#touch").style.top = t.clientY - r.top + "px";
+}, {passive: false});
+pad.addEventListener("touchend", e => {
+  e.preventDefault();
+  if (e.touches.length) return;
+  $("#touch").style.opacity = 0;
+  const quick = T && performance.now() - T.t0 < 300;
+  if (T && !T.two && T.moved < 10 && quick) { send({c: 1}); buzz(); }
+  else if (T && T.two && T.smoved < 8 && quick && tv === "m") { send({rc: 1}); buzz(); }
+  T = null;
+}, {passive: false});
+// клавиатура телефона: что напечатал — уходит на экран; исправил — стираем лишнее и допечатываем
+const kbi = $("#kbi");
+kbi.addEventListener("input", () => {
+  const v = kbi.value; let i = 0;
+  while (i < v.length && i < sent.length && v[i] === sent[i]) i++;
+  if (sent.length > i) send({k: "bs", n: sent.length - i});
+  if (v.length > i) send({t: v.slice(i)});
+  sent = v;
+});
+$("#kb").addEventListener("submit", e => { e.preventDefault(); send({k: "enter"}); kbi.value = sent = ""; buzz(); });
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "ihome") return goMac();
+  if (b.dataset.tv) { tv = b.dataset.tv; seg(); send({tv}); Q.set("tv", tv); history.replaceState(null, "", "?" + Q); return; }
+  if (b.id === "kbo") { const on = !$("#kb").classList.contains("on"); $("#kb").classList.toggle("on", on); b.classList.toggle("on", on); if (on) { kbi.value = sent = ""; kbi.focus(); } else kbi.blur(); return; }
+  if (b.id === "kbx") { $("#kb").classList.remove("on"); $("#kbo").classList.remove("on"); kbi.blur(); return; }
+  if (b.dataset.k === "bs") { send({k: "bs", n: 1}); sent = kbi.value = kbi.value.slice(0, -1); buzz(); return; }
+  if (b.dataset.b === "RC") { send({rc: 1}); buzz(); return; }
+  if (b.dataset.b) { send({b: b.dataset.b}); buzz(); return; }
+  if (b.dataset.v) { send({v: +b.dataset.v}); buzz(); return; }
+  if (b.id === "on") send({on: 1});
+});
+document.addEventListener("gesturestart", e => e.preventDefault());
+if (OFF) document.addEventListener("visibilitychange", () => { if (!document.hidden) homeCheck(); });
+seg(); connect();
+</script></body></html>

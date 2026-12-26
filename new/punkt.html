@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QXMqPD7DYByvCdKK9pmb+sj2vroCtgNsS8s3OR9WVp8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://punkt.den-push-7.workers.dev https://ntfy.sh; manifest-src 'self'; worker-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B1D21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<title>Командный пункт</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<!--
+  🏢 Командный пункт (17.12; вид и конвейеры — 26.12.2026). Код и план — ~/Documents/command-center.
+  Паспорта районов берёт из облака (Worker «punkt»), шифр тот же, что у «Дня», ключ — тот же (den-k в этом телефоне).
+  Кнопки ведут в нужный раздел «Дня» (./?tab=…). Нет сети — показывает последнее сохранённое.
+-->
+<style>
+/* 26.12.2026: спокойный вид (графит, песок, приглушённые цвета «Дня»). Песок — ждёт владельца, голубой — идёт само, серое — впереди. */
+:root{--bg:#1B1D21;--panel:#25282D;--line:#34383F;--t:#E6E3DC;--m:#A3A3A2;--f:#7F8184;--you:#DDBE92;--youbg:#40382C;--auto:#93BCC9;--ok:#95C2A2;--bad:#DB918B;
+ --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--t);font:400 17px/1.4 -apple-system,"SF Pro Text",Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid var(--you);outline-offset:3px;border-radius:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 40px);display:grid;gap:22px}
+.wrap>*{min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.back,.rf{min-height:44px;border-radius:22px;background:var(--panel);display:inline-flex;align-items:center;justify-content:center;font-weight:500}
+.back{padding:0 18px 0 14px;gap:4px}.back span{font-size:22px;line-height:1;margin-top:-2px}
+.rf{width:44px;font-size:19px}
+.rf.spin{animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 24px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--m);display:flex;align-items:center;gap:9px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+main{display:grid;gap:22px}main>*{min-width:0}
+.you{background:var(--panel);border-radius:22px;padding:20px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px}
+.you small{display:block;color:var(--you);font-size:15px;margin-bottom:4px}
+.you b{display:block;font-size:22px;font-weight:600;line-height:1.25}
+.you i{font-style:normal;color:var(--m);font-size:16px}
+.go{background:var(--youbg);color:var(--you);border-radius:14px;padding:13px 24px;font-weight:600;min-height:46px}
+.you.calm small{color:var(--ok)}
+.flow{display:grid}
+.row{display:grid;gap:14px;padding:18px 0;border-top:1px solid var(--line)}
+.row h2{font-size:20px;font-weight:600}
+.row p{color:var(--m);font-size:15.5px;margin-top:2px}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.steps li{display:grid;justify-items:center;gap:9px;text-align:center;font-size:12.5px;line-height:1.25;color:var(--f);position:relative;min-width:0;-webkit-hyphens:auto;hyphens:auto}
+.steps li::before{content:"";width:12px;height:12px;margin:4px 0;border-radius:50%;background:#565A61;z-index:1}
+.steps li::after{content:"";position:absolute;top:9px;left:50%;width:100%;height:2px;background:var(--line)}
+.steps li:last-child::after{display:none}
+.steps .done{color:var(--t)}.steps .done::before{background:var(--auto)}.steps .done::after{background:var(--auto);opacity:.55}
+.steps .auto{color:var(--auto)}.steps .auto::before{background:var(--auto);box-shadow:0 0 0 5px rgba(147,188,201,.2)}
+.steps .you1{color:var(--you);font-weight:600}.steps .you1::before{background:var(--you);width:20px;height:20px;margin:0}
+.dist{display:grid;border-top:1px solid var(--line)}
+.dist a{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:15px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.dist .dot{align-self:center}
+.dist b{font-weight:600}.dist span{grid-column:2;color:var(--m);font-size:15.5px}
+.dist.late{opacity:.5}
+.msg{background:var(--panel);border-radius:22px;padding:22px;color:var(--m)}.msg b{display:block;color:var(--t);font-size:19px;margin-bottom:6px}
+@media(min-width:900px){
+ html,body{font-size:19px}
+ .wrap{padding:36px 48px;gap:28px}
+ .back{display:none}.top{position:absolute;right:20px;top:20px}
+ h1{font-size:38px}.you{padding:26px 30px}.you b{font-size:28px}.go{font-size:20px;padding:16px 32px}
+ .row{grid-template-columns:250px 1fr;align-items:center;gap:32px;padding:26px 0}.row h2{font-size:25px}
+ .steps li{font-size:18px}
+ .dist{grid-template-columns:repeat(4,1fr);gap:0 32px;border:0}.dist a{border:0;border-top:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top">
+  <a class="back" href="./"><span>‹</span> День</a>
+  <button class="rf" id="rf" aria-label="Обновить">↻</button>
+ </div>
+ <header class="head"><h1>Командный пункт</h1><div class="sub" id="sub" role="status"></div></header>
+ <main id="main"></main>
+</div>
+<script>
+"use strict";
+const CLOUD = "https://punkt.den-push-7.workers.dev/p";
+const LS = "den-k", CACHE = "cc-p";            // ключ — тот же, что у «Дня»
+const LATE = 25 * 60;                          // паспорт старше — дом не на связи, районы серые
+const ST = {ok: "var(--ok)", warn: "var(--you)", bad: "var(--bad)", pause: "var(--f)"};
+const ORD = {bad: 0, warn: 1, ok: 2, pause: 3};
+const $ = s => document.querySelector(s);
+const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0));
+const b64 = s => Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0));
+const hm = t => new Date(t * 1000).toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+const when = t => { const d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? hm(t) : `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")} ${hm(t)}`; };
+const go = g => `./?tab=${encodeURIComponent(g)}`;
+let K = null, P = null, net = "";
+
+function takeKey() {
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+  if (m) { if (!localStorage.getItem(LS)) localStorage.setItem(LS, m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  return localStorage.getItem(LS);
+}
+async function decrypt(blob) {
+  const raw = b64(blob);
+  const key = await crypto.subtle.importKey("raw", b64u(K), {name: "AES-CBC"}, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({name: "AES-CBC", iv: raw.slice(0, 16)}, key, raw.slice(16));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+const CLS = {done: "done", you: "you1", auto: "auto", off: "off"}, SAY = {done: "готово", you: "ждёт тебя", auto: "идёт само", off: "впереди"};
+const flow = c => `<section class="row"><div><h2>${h(c.n)}</h2><p>${h(c.x)}</p></div><ol class="steps">${c.s.map(s => `<li class="${CLS[s.s] || "off"}" aria-label="${h(s.t)}: ${SAY[s.s] || ""}">${h(s.t)}</li>`).join("")}</ol></section>`;
+/* одно дело сверху: поломка важнее всего, потом дело дня */
+function first(ds, late) {
+  if (late) return "";
+  const bad = ds.find(d => d.s === "bad" && d.w), t = P.top;
+  if (bad) return `<section class="you"><div><small>Сломалось</small><b>${h(bad.w)}</b></div><a class="go" href="${go(bad.b?.[0]?.go || "main")}">Открыть</a></section>`;
+  if (t) return `<section class="you"><div><small>Ждёт тебя</small><b>${h(t.t)}</b><i>${t.m ? `${t.m} мин` : ""}${t.left ? `${t.m ? ", " : ""}потом ещё ${t.left}` : ""}</i></div><a class="go" href="${go(t.go)}">Открыть</a></section>`;
+  return `<section class="you calm"><div><small>На сегодня всё</small><b>Тебя ничего не ждёт</b></div></section>`;
+}
+
+function render() {
+  const sub = $("#sub"), main = $("#main");
+  if (!K) {
+    sub.textContent = "";
+    main.innerHTML = `<div class="msg"><b>Нет ключа</b>Открой пункт с телефона: кнопка 🏙 рядом с колокольчиком на главном экране «Дня». Ключ возьмётся оттуда сам.</div>`;
+    return;
+  }
+  if (!P) {
+    sub.textContent = "";
+    main.innerHTML = `<div class="msg">${net === "key" ? "<b>Ключ не подходит</b>Открой пункт кнопкой в «Дне» — там свежий ключ."
+      : net === "empty" ? "<b>Паспортов пока нет</b>Дом ещё не прислал данные. Обычно это занимает до 5 минут."
+      : net === "off" ? "<b>Облако не отвечает</b>И сохранённых данных пока нет. Проверь интернет и нажми ↻."
+      : "Загружаю…"}</div>`;
+    return;
+  }
+  const late = Date.now() / 1000 - P.t > LATE;
+  const [dc, line] = late ? ["var(--f)", `Дом не на связи с ${when(P.t)}, показываю последнее`]
+    : net === "off" ? ["var(--you)", `Облако не отвечает, данные на ${when(P.t)}`]
+    : ["var(--ok)", new Date().toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long"}) + `, обновлено ${hm(P.t)}`];
+  sub.innerHTML = `<i class="dot" style="background:${dc}"></i><span>${h(line)}</span>`;
+  const ds = [...P.d].sort((a, b) => (ORD[a.s] ?? 2) - (ORD[b.s] ?? 2));
+  main.innerHTML = first(ds, late) + (P.c?.length ? `<div class="flow">${P.c.map(flow).join("")}</div>` : "")
+    + `<nav class="dist${late ? " late" : ""}" aria-label="Разделы">${ds.map(d => `<a href="${go(d.b?.[0]?.go || "main")}"><i class="dot" style="background:${ST[d.s] || ST.ok}"></i><b>${h(d.n)}</b><span>${h(d.m)}</span></a>`).join("")}</nav>`;
+}
+
+async function load() {
+  if (!K) return render();
+  const rf = $("#rf"); rf.classList.add("spin");
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 8000);
+  try {
+    const r = await fetch(CLOUD, {cache: "no-store", signal: ac.signal});
+    if (r.status === 404) { if (!P) net = "empty"; return; }
+    if (!r.ok) throw new Error(r.status);
+    const blob = (await r.text()).trim();
+    try { P = await decrypt(blob); } catch (e) { net = "key"; return; }
+    localStorage.setItem(CACHE, blob); net = "";
+  } catch (e) { net = "off"; }
+  finally { clearTimeout(timer); rf.classList.remove("spin"); render(); }
+}
+
+(async () => {
+  K = takeKey();
+  const c = K && localStorage.getItem(CACHE);
+  if (c) { try { P = await decrypt(c); } catch (e) { /* ждём свежие */ } }
+  render(); load();
+  $("#rf").addEventListener("click", load);
+  setInterval(() => { if (!document.hidden) load(); }, 60e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BvYFwXk8cbtLUXSP3GnIN093/VE+l0hVV2EGBpIpb14='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://punkt.den-push-7.workers.dev https://ntfy.sh; manifest-src 'self'; worker-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>🔑 Новый ключ «Дня»</title>
+<style>
+body{margin:0;background:#000;color:#fff;font:17px/1.45 -apple-system,system-ui,sans-serif;padding:max(28px,env(safe-area-inset-top)) 20px 40px}
+h1{font-size:26px;margin:0 0 18px}button{width:100%;padding:18px;border:0;border-radius:16px;background:#7C5CFF;color:#fff;font:600 19px system-ui}
+button.ok{background:#1f8f5f}ol{padding-left:24px;margin:24px 0}li{margin:0 0 14px}p{color:#9aa0aa;font-size:15px}
+</style></head><body>
+<h1>🔑 Новый ключ «Дня»</h1>
+<button id="b">📋 Скопировать ключ</button>
+<ol><li>Нажми кнопку выше.</li><li>Открой значок <b>«День»</b> на экране iPhone.</li><li>Он спросит ключ: нажми <b>«Вставить»</b> (или зажми поле → «Вставить»), потом <b>«Открыть»</b>.</li></ol>
+<p id="s">Ключ остаётся на телефоне. Эту страницу потом закрой.</p>
+<script>
+"use strict";
+const m = location.hash.match(/k=([A-Za-z0-9_-]{43})/), b = document.getElementById("b"), s = document.getElementById("s");
+history.replaceState(null, "", location.pathname);
+if (!m) { b.disabled = true; b.style.opacity = .4; s.textContent = "Ключа нет — наведи камеру на QR на экране Mac ещё раз."; }
+b.onclick = () => navigator.clipboard.writeText(m[1]).then(() => { b.textContent = "Скопировано ✓ Теперь открой «День»"; b.className = "ok"; },
+  () => { s.textContent = "Не скопировалось — нажми ещё раз."; });
+</script></body></html>
